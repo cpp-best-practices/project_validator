@@ -6,12 +6,37 @@ import re
 import unittest
 
 from project_validator.core import Result
-from project_validator.facts import Command, Origin
-from project_validator.facts.practices import Practice, Texts, Wording, always, required
+from project_validator.facts import Command, Facts, Origin
+from project_validator.facts.practices import Practice, Texts, Wording, always, required, run_reaches
+from project_validator.facts.structure import SourceFile, Unit
+from project_validator.facts.tools import ToolRun
 from project_validator.policy.practices import judge_any_one
 from project_validator.questions import Answer
 from project_validator.questions.practices import Compiled, PracticeAnswer
 from project_validator.text import pattern
+
+
+class RunReachesTests(unittest.TestCase):
+    def test_a_run_reaches_its_unit_s_files_or_covers_a_unit_without_any(self) -> None:
+        """A run in lib/src covers the unit lib (its owner): so it reaches lib's C file, and its C++, of no file."""
+        lib = Unit(origin=Origin(path="lib"), build_systems=(), languages=frozenset({"C"}))
+        source = SourceFile(origin=Origin(path="lib/src/a.c"), language="C", lines=10)
+        run = ToolRun(origin=Origin(path="ci.yml"), job="j", tool="t", languages=frozenset({"C"}), scope=("lib/src",))
+        named = ToolRun(origin=run.origin, job="j", tool="t", languages=run.languages, paths=("lib/src/b.c",))
+        facts = Facts([lib, source])
+        self.assertEqual(
+            (run_reaches(run, ("C", "lib"), facts), run_reaches(named, ("C", "lib"), facts)), (True, False)
+        )
+        self.assertTrue(run_reaches(named, ("C++", "lib"), facts))
+        # The root unit is not lib's: the run covers none of it.
+        self.assertFalse(run_reaches(run, ("C", "."), facts))
+
+
+class RequirementTests(unittest.TestCase):
+    def test_a_requirement_may_meet_only_the_core(self) -> None:
+        """Built in the test, so the mutants of `required` that run at import are tried here too (#907)."""
+        core = required(pattern("standard", r"\bstandard\b"), in_files=False, core_only=True)
+        self.assertEqual((core.core_only, required(pattern("x", r"x")).core_only), (True, False))
 
 
 class WordingTests(unittest.TestCase):

@@ -102,7 +102,7 @@ class ShellTests(unittest.TestCase):
             ("echo `git rev-parse HEAD` x", [("git", "rev-parse", "HEAD"), ("echo", "`git rev-parse HEAD`", "x")]),
             ("cd $(dirname $(pwd)) && ls", [("pwd",), ("dirname", "$(pwd)"), ("cd", "$(dirname $(pwd))"), ("ls",)]),
             ("echo $((1 + 2)) '$(not run)'", [("echo", "$((1 + 2))", "$(not run)")]),
-            ('echo "\\$(not run)" \\`x', [("echo", "\\$(not run)", "`x")]),
+            ('echo "\\$(not run)" \\`x', [("echo", "$(not run)", "`x")]),
             ("echo $(unclosed", [("echo", "$(unclosed")]),
             ("echo `unclosed", [("echo", "`unclosed")]),
         ):
@@ -130,6 +130,10 @@ class ShellTests(unittest.TestCase):
         unsplittable, command = split_script('echo "open')
         self.assertEqual(unsplittable, Unsplittable(line='echo "open', reason="No closing quotation", span=Span(1, 6)))
         self.assertEqual(command.argv if isinstance(command, ShellCommand) else None, ("echo", "open"))
+
+    def test_the_branches_of_a_case_with_no_subject_are_read(self) -> None:
+        (command,) = split_script("case\nin x) pytest;;\nesac\n")
+        self.assertEqual(command.argv if isinstance(command, ShellCommand) else None, ("pytest",))
 
 
 class GitHubActionsFactTests(unittest.TestCase):

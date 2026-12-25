@@ -2,12 +2,14 @@
 
     strength = max(0, 1 - weights of what the configuration turns off - density of suppressions in the code)
 
-A gate counts only if its strongest tool is at least `COVERED` strong; its extra credit scales with strength.
+A slot fills as far as its strongest tool is strong; the gate is in place only at `COVERED` or above. Its extra credit
+scales with strength.
 A turned-off diagnostic weighs by kind, scope and whether a comment says why (`WEIGHTS`); turning everything off
-everywhere (`-*`, `ALL`, `-w`) leaves nothing. Code suppressions of bug-finding rules weigh `DENSITY` per thousand
-product lines of the tool's languages (`JUSTIFIED_DENSITY` if justified), at most `MOST_DENSITY`; suppressing only
-rules that find no bugs weighs nothing. Each rule's comments weigh below `BELOW` times turning the rule off, per file
-and everywhere. A file suppressed whole weighs as a one-file blanket. Numbers: `policy/strength.toml` (upstream #440).
+everywhere (`-*`, `ALL`, `-w`) leaves nothing. Allowed code suppressions (`breaches.allowed`) of bug-finding rules
+weigh `DENSITY` per thousand product lines of the tool's languages, at most `MOST_DENSITY`; one that breaches loses
+its file's lines instead (#932). Suppressing only rules that find no bugs weighs nothing. Each rule's comments weigh
+below `BELOW` times turning the rule off, per file and everywhere. A file suppressed whole weighs as a one-file
+blanket. Numbers: `policy/strength.toml` (upstream #440).
 Rules wrong for test code, switched off only there, weigh nothing (`test_idioms`, #558).
 """
 
@@ -17,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from project_validator import policy_tables
+from project_validator.breaches import allowed, costs_lines
 from project_validator.facts import Facts
 from project_validator.facts.structure import SourceFile
 from project_validator.facts.suppressions import BLANKET, FILE, GLOBAL, KEY, Disabled, Suppressions, finding_bugs
@@ -34,9 +37,7 @@ WEIGHTS: Mapping[tuple[str, str, bool], float] = {
     for justified in (False, True)
 }
 _DENSITY: Mapping[str, float] = _TABLE["density"]
-DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, BELOW = (
-    _DENSITY[name] for name in ("unjustified", "justified", "most", "below")
-)
+DENSITY, MOST_DENSITY, BELOW = (_DENSITY[name] for name in ("per_thousand", "most", "below"))
 
 
 def _counted(facts: Facts) -> list[Disabled]:
@@ -46,32 +47,35 @@ def _counted(facts: Facts) -> list[Disabled]:
 
 
 def _weights(facts: Facts) -> dict[str, float]:
+    """Each tool's switch-offs, weighed, but those costing product files' lines instead (`costs_lines`), though they
+    are still turned off (`turned_off`)."""
     found: dict[str, float] = {}
     for disabled in _counted(facts):
+        if costs_lines(disabled, facts):
+            continue
         found[disabled.tool] = (
             found.get(disabled.tool, 0.0) + WEIGHTS[disabled.kind, disabled.scope, disabled.justified]
         )
     return found
 
 
-def _held(justified: list[bool], rule: str, scope: str, thousands: float) -> float:
-    """The weight of comments turning off `rule`, capped below turning it off in `scope`."""
-    weighed = sum(JUSTIFIED_DENSITY if each else DENSITY for each in justified) / thousands
-    return min(weighed, BELOW * WEIGHTS[BLANKET if rule == "*" else KEY, scope, all(justified)])
+def _held(comments: int, rule: str, scope: str, thousands: float) -> float:
+    """The weight of `comments` turning off `rule`, capped below turning it off, with a reason, in `scope`."""
+    return min(comments * DENSITY / thousands, BELOW * WEIGHTS[BLANKET if rule == "*" else KEY, scope, True])
 
 
-def _comments(facts: Facts) -> dict[tuple[str, str], dict[str, list[bool]]]:
-    """Per (tool, bug-finding rule) the code's comments turn off: per file, whether each comment is justified."""
-    found: dict[tuple[str, str], dict[str, list[bool]]] = {}
+def _comments(facts: Facts) -> dict[tuple[str, str], dict[str, int]]:
+    """Per (tool, bug-finding rule) the code's allowed comments turn off: how many in each file."""
+    found: dict[tuple[str, str], dict[str, int]] = {}
     tests = TestCode(facts)
     for suppressions in facts.of(Suppressions):
-        for each in suppressions.found:
+        for each in allowed(suppressions, facts):
             rules = tests.counted(suppressions.tool, suppressions.origin.path, each.rules)
             if each.rules and not rules:
                 continue
             for rule in finding_bugs(suppressions.tool, rules):
                 files = found.setdefault((suppressions.tool, rule), {})
-                files.setdefault(suppressions.origin.path, []).append(each.justified)
+                files[suppressions.origin.path] = files.get(suppressions.origin.path, 0) + 1
     return found
 
 
@@ -82,18 +86,21 @@ def _densities(facts: Facts) -> dict[str, float]:
 
     def thousands(tool: str) -> float:
         lines = sum(source.lines for source in sources if source.language in languages.get(tool, frozenset()))
-        return max(lines, 1) / 1000
+        # No lines of its own (the compiler): any floor puts each comment past its cap.
+        return max(lines, 1) / 1000  # pragma: no mutate
 
     weighed: dict[str, float] = {}
     for (tool, rule), files in _comments(facts).items():
-        in_files = sum(_held(justified, rule, FILE, thousands(tool)) for justified in files.values())
-        everywhere = BELOW * WEIGHTS[BLANKET if rule == "*" else KEY, GLOBAL, all(map(all, files.values()))]
+        in_files = sum(_held(comments, rule, FILE, thousands(tool)) for comments in files.values())
+        everywhere = BELOW * WEIGHTS[BLANKET if rule == "*" else KEY, GLOBAL, True]
         weighed[tool] = weighed.get(tool, 0.0) + min(in_files, everywhere)
     densities = {tool: min(MOST_DENSITY, weight) for tool, weight in weighed.items()}
     for suppressions in facts.of(Suppressions):
         if suppressions.blanket:
             tool = suppressions.tool
-            densities[tool] = densities.get(tool, 0.0) + WEIGHTS[BLANKET, FILE, False]
+            # A file turned off whole weighs the same with a reason or without (policy/strength.toml).
+            whole = WEIGHTS[BLANKET, FILE, False]  # pragma: no mutate
+            densities[tool] = densities.get(tool, 0.0) + whole
     return densities
 
 
@@ -142,7 +149,6 @@ __all__ = [
     "BELOW",
     "COVERED",
     "DENSITY",
-    "JUSTIFIED_DENSITY",
     "MOST_DENSITY",
     "WEIGHTS",
     "TurnedOff",

@@ -13,7 +13,7 @@ Evidence:
 A provider that needs setup outside the repository (`policy/ci_setup.toml`: an app, a pipeline, a server, or Travis's
 credits) is shown to run only by a live badge or the history.
 Without either it is still judged as live (a wide range of CI is allowed), but `ci-current` errs on it
-(`CiCurrency.unsettled`), booked on its own in the ledger (ground-truth rule 16).
+(`CiCurrency.unsettled`), booked on its own in the ledger (docs/rules.md section 6).
 """
 
 from __future__ import annotations
@@ -27,11 +27,11 @@ from project_validator import policy_tables, yaml_support
 from project_validator.ci import CiFile, CiProvider
 from project_validator.core import Detail, Project
 
-# How far behind another provider's configuration one may fall before it looks left behind.
-STALE_AFTER = 2 * 365 * 24 * 60 * 60
+# How far behind another provider's configuration one may fall before it looks left behind (policy, #864).
+STALE_AFTER = policy_tables.load("retired_ci")["stale_after_days"] * 24 * 60 * 60
 _YEAR = 365.25 * 24 * 60 * 60
 # Modification times this close together come from one checkout or unpacking, and tell nothing.
-FRESH = 24 * 60 * 60
+FRESH = policy_tables.load("retired_ci")["fresh_hours"] * 60 * 60
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -76,7 +76,7 @@ SHUT_DOWN = tuple(
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Unsettled:
     """A configuration of a provider that needs setup outside the repository, with no evidence that it runs: judged
-    as live, an error in `ci-current` (ground-truth rule 16, `policy/ci_setup.toml`)."""
+    as live, an error in `ci-current` (docs/rules.md section 6, `policy/ci_setup.toml`)."""
 
     provider: str
     reason: str

@@ -5,7 +5,7 @@ import unittest
 from collections.abc import Mapping
 from dataclasses import replace
 
-from project_validator.checks.dependency_management import VENDOR_HINT, dependency_management
+from project_validator.checks.dependency_management import VENDOR_HINT, VENDORED_CODE, dependency_management
 from project_validator.core import Options, Result, Status
 from project_validator.ecosystems import C_FAMILY
 from project_validator.ecosystems.go import GO, GO_MODULES_MANAGER
@@ -45,7 +45,7 @@ def _declared(where: str, managers: str, locked: str = "") -> Result:
 
 
 def _not_locked(where: str, managers: str, hint: str) -> Result:
-    return Result.warned(f"dependencies are declared in {where} ({managers}) but not locked", hint)
+    return Result.warned(f"dependencies are declared in {where} ({managers}) but not locked", hint, cause="core-only")
 
 
 class DependencyManagementTests(unittest.TestCase):
@@ -82,9 +82,36 @@ class VendoringTests(unittest.TestCase):
             with self.subTest(directory):
                 result = run_in_every_layout(self, dependency_management, {f"{directory}/lib/lib.c": ""})
                 expected = Result.warned(
-                    f"third-party code is committed ({directory}/); no dependencies are declared", C_HINT, VENDOR_HINT
+                    f"third-party code is committed ({directory}/); no dependencies are declared",
+                    C_HINT,
+                    VENDOR_HINT,
+                    cause="core-only",
                 )
                 self.assertEqual(result, expected)
+
+    def test_committed_third_party_code_keeps_each_unit_s_place(self) -> None:
+        """#911: every unit keeps its own result; the committed code warns in a place of its own."""
+        files = {
+            "pyproject.toml": "[project]\ndependencies = ['requests']\n",
+            "uv.lock": "",
+            "a/__init__.py": "",
+            "tool/pyproject.toml": "[project]\nname = 't'\ndependencies = ['click']\n",
+            "tool/t/__init__.py": "",
+            "vendor/lib/lib.c": "int x;\n",
+        }
+        with temp_project(files) as root:
+            result = dependency_management.run(make_context(root))
+        self.assertIs(result.status, Status.WARN)
+        self.assertEqual(
+            [(place.ecosystem, place.unit, place.result.status) for place in result.places],
+            [("Python", ".", Status.PASS), ("Python", "tool", Status.PASS), (VENDORED_CODE, ".", Status.WARN)],
+        )
+        expected = Result.warned("third-party code is committed (vendor/)", VENDOR_HINT, cause="core-only")
+        self.assertEqual(result.places[-1].result, expected)
+
+    def test_each_folder_of_third_party_code_is_named(self) -> None:
+        result = run_in_every_layout(self, dependency_management, {"vendor/a/a.c": "", "external/b/b.c": ""})
+        self.assertTrue(result.message.startswith("third-party code is committed (external/, vendor/); "), result)
 
     def test_git_submodules_warn(self) -> None:
         result = run_in_every_layout(
@@ -94,6 +121,7 @@ class VendoringTests(unittest.TestCase):
             "third-party code is committed (git submodules (.gitmodules)); dependencies are declared in "
             "cmake/Dependencies.cmake (FetchContent)",
             VENDOR_HINT,
+            cause="core-only",
         )
         self.assertEqual(result, expected)
 
@@ -113,7 +141,7 @@ class VendoringTests(unittest.TestCase):
 
     def test_an_unknown_answer_stays_an_error_whatever_is_vendored(self) -> None:
         files = {"pyproject.toml": "[project\n", ".gitmodules": ""}
-        self.assertEqual(run_as(self, dependency_management, files, PYTHON).status, Status.ERROR)
+        self.assertEqual(run_as(self, dependency_management, files, PYTHON).status, Status.UNKNOWN)
 
     def test_a_file_named_like_a_vendor_directory_is_not_one(self) -> None:
         self.assertEqual(run_in_every_layout(self, dependency_management, {"vendor": ""}).status, Status.PASS)
@@ -213,7 +241,7 @@ class PythonTests(unittest.TestCase):
 
     def test_an_unparsable_conda_environment_is_unknown(self) -> None:
         result = self._run({"environment.yml": "dependencies: [numpy\n"})
-        self.assertEqual(result.status, Status.ERROR, result)
+        self.assertEqual(result.status, Status.UNKNOWN, result)
         self.assertIn("environment.yml", " ".join((result.message, *result.details)))
 
     def test_conda_lock_files_lock_a_conda_environment(self) -> None:
@@ -225,7 +253,7 @@ class PythonTests(unittest.TestCase):
 
     def test_an_unreadable_manifest_is_unknown(self) -> None:
         result = self._run({"pyproject.toml": "[project\n"})
-        self.assertEqual(result.status, Status.ERROR)
+        self.assertEqual(result.status, Status.UNKNOWN)
         self.assertEqual(
             result.message,
             "whether the dependencies are managed and locked is unknown: some of what it runs could not be read",

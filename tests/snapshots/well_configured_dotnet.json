@@ -149,6 +149,19 @@
       "group": "You could also use",
       "subject": "commit message lint",
       "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+    },
+    {
+      "data": {
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
+      },
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -232,7 +245,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "C#",
+            "tracked": 23,
             "unit": "."
           }
         ]
@@ -358,7 +373,9 @@
               "gated": [
                 "coverlet"
               ],
-              "gates": {},
+              "gates": {
+                "coverlet": "coverlet.msbuild's Threshold with ThresholdType branch (the default types include it)"
+              },
               "known": [
                 "dotnet test --collect \"XPlat Code Coverage\"",
                 "dotnet-coverage collect"
@@ -377,7 +394,9 @@
               "gated": [
                 "coverlet"
               ],
-              "gates": {},
+              "gates": {
+                "coverlet": "coverlet.msbuild's Threshold (/p:Threshold=80), or coverlet --threshold"
+              },
               "known": [
                 "dotnet test --collect \"XPlat Code Coverage\"",
                 "dotnet-coverage collect"
@@ -1246,19 +1265,16 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "JSON",
             "parsed": [
-              "src/App/packages.lock.json",
-              "stryker-config.json"
-            ],
-            "problems": [],
-            "test_data": [
               "fuzz/App.Fuzz/packages.lock.json",
+              "src/App/packages.lock.json",
+              "stryker-config.json",
               "tests/App.Tests/packages.lock.json"
             ],
+            "problems": [],
+            "test_data": [],
             "test_problems": [],
             "unit": ".",
             "unread": {}
@@ -1271,9 +1287,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1361,7 +1375,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: JSON: 2 JSON files parse, and CI checks them with check-jsonschema; YAML: 6 YAML files parse, and CI checks them with check-jsonschema; File formats: 1 INI file parses",
+      "message": "Data: JSON: 4 JSON files parse, and CI reads them with Stryker.NET, dotnet; YAML: 6 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema; File formats: 1 INI file parses",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1497,11 +1511,6 @@
     "static-analysis": {
       "details": [],
       "message": "Roslynator (Directory.Build.props) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

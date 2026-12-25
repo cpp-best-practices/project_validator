@@ -10,6 +10,7 @@ import os
 import sys
 import traceback
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
 from project_validator import __version__, gitignore, yaml_support
@@ -28,13 +29,13 @@ from project_validator.core import (
 )
 from project_validator.ecosystems import applies_to
 from project_validator.explanations import explain
-from project_validator.facts.auxiliary import Selectors
+from project_validator.facts.auxiliary import COMMAND_LINE_KEY, Selectors
 from project_validator.grid import render_grid, where_from
 from project_validator.named import FILE_NAME, read_named
 from project_validator.plugins import PluginError, discover
 from project_validator.questions.answers import answers
-from project_validator.runner import Report, SelectionError, select, succeeded
-from project_validator.score import shortfalls
+from project_validator.runner import Report, SelectionError, product_only, select, succeeded
+from project_validator.score import Score, shortfalls
 from project_validator.support_matrix import as_dict, render, support_matrix
 from project_validator.views import console as console_view
 from project_validator.views import html as html_view
@@ -148,7 +149,7 @@ def _add_scope_options(parser: argparse.ArgumentParser) -> None:
         default=[],
         metavar="WHAT",
         help="judge this code as auxiliary, not the product's: by role (tooling, docs, example, benchmark, test), "
-        "language or ecosystem (python, c++), or directory (scripts/); its failures are warnings, labelled; "
+        "language or ecosystem (python, c++), or directory (scripts/); labelled, it weighs half; "
         "may be repeated; for trying things: the project names its auxiliary code in " + FILE_NAME,
     )
     parser.add_argument(
@@ -199,6 +200,12 @@ def _add_score_options(parser: argparse.ArgumentParser) -> None:
         default=[],
         metavar="CHECKS",
         help="exit 3 unless every slot of these checks is in place (a check that applies nowhere is met)",
+    )
+    parser.add_argument(
+        "--require-tier",
+        choices=("core",),
+        help="core: decide the exit by product code alone, leaving out auxiliary code (tests, the documentation "
+        "site, what --auxiliary names); the report and score still show it",
     )
     parser.add_argument(
         "--min-completeness",
@@ -278,7 +285,7 @@ def report_dicts(reports: list[Report]) -> list[dict[str, object]]:
             "details": _detail_dicts(report.result.details),
             "places": [
                 {
-                    "id": place_id(report.check.name, place.ecosystem, place.unit),
+                    "id": place_id(report.check.name, place.ecosystem, place.unit, auxiliary=bool(place.auxiliary)),
                     "ecosystem": place.ecosystem,
                     "unit": place.unit,
                     "status": str(place.result.status),
@@ -301,7 +308,7 @@ def _detail_dicts(details: Sequence[str]) -> list[dict[str, object]]:
 # Each JSON output's format version (upstream #337). A format change bumps its version and is noted in the changelog;
 # schemas are in `project_validator/schemas` (upstream #467).
 JSON_FORMATS = {
-    "results": "7",
+    "results": "10",
     "facts": "2",
     "answers": "1",
     "map": "1",
@@ -527,9 +534,23 @@ def _run(
 
 
 def _analyse_with(context: Context, selected: list[Check], arguments: argparse.Namespace) -> Analysis:
-    """Analyse the `selected` checks, showing progress."""
+    """Analyse the `selected` checks, showing progress; the score records `--only` and `--skip` (#935)."""
     with _progress(arguments) as progress:
-        return analyse(context, selected, progress=progress)
+        found = analyse(context, selected, progress=progress)
+    return replace(found, score=_selection_recorded(found.score, arguments))
+
+
+def _selection_recorded(scored: Score | None, arguments: argparse.Namespace) -> Score | None:
+    """`scored` with `--only`, `--skip` and `--require-tier` among the lists given on the command line, so the report
+    names them and `--compare` refuses a run that judged other checks or tiers."""
+    given = {f"--{option}": names for option in ("only", "skip") if (names := _names(getattr(arguments, option)))}
+    if arguments.require_tier is not None:
+        given["--require-tier"] = [arguments.require_tier]
+    if scored is None or not given:
+        return scored
+    listed = scored.scope.get(COMMAND_LINE_KEY)
+    lists = {**(listed if isinstance(listed, Mapping) else {}), **given}
+    return replace(scored, scope={**scored.scope, COMMAND_LINE_KEY: lists})
 
 
 def _judge(
@@ -540,11 +561,15 @@ def _judge(
 ) -> int:
     """Print the analysis and comparison; the exit code covers the checks, score floors and `--no-regression`: a
     missed floor exits 3 even when a check also fails, so a CI gate on the floor can tell it apart."""
-    compared = None if before is None or analysis.score is None else compare(before, analysis.score)
+    try:
+        compared = None if before is None or analysis.score is None else compare(before, analysis.score)
+    except ComparisonError as error:  # the runs judged different code or checks
+        return _usage_error(parser, str(error))
     _print_analysis(analysis, arguments, compared)
     if (cause := analysis.error) is not None:
         return _extraction_failed(parser, cause)
-    passed = succeeded(list(analysis.reports), strict=arguments.strict)
+    reports = product_only(analysis.reports) if arguments.require_tier == "core" else list(analysis.reports)
+    passed = succeeded(reports, strict=arguments.strict)
     held = _holds_ground(parser, arguments, compared)
     if not _meets_floors(parser, arguments, analysis):
         return EXIT_FLOOR
@@ -584,7 +609,13 @@ def _unscored(arguments: argparse.Namespace) -> str:
 def _meets_floors(parser: argparse.ArgumentParser, arguments: argparse.Namespace, analysis: Analysis) -> bool:
     """Whether the score meets `--require` and `--min-completeness`; reports why not on stderr."""
     assert analysis.score is not None  # noqa: S101 - a run that raised nothing is scored
-    short = shortfalls(analysis.score, require=arguments.require, min_completeness=arguments.min_completeness)
+    short = shortfalls(
+        analysis.score,
+        analysis.reports,
+        require=arguments.require,
+        min_completeness=arguments.min_completeness,
+        product=arguments.require_tier == "core",
+    )
     for reason in short:
         print(f"{parser.prog}: score below its floor: {reason}", file=sys.stderr)
     return not short

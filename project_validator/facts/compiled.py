@@ -1,4 +1,4 @@
-"""Source files a build lists in no target (#717, docs/rules.md section 4).
+"""Source files a build lists in no target (#717, docs/reading.md).
 
 Said only of a build system whose reader says what it read of each target's sources (`BuildTarget.unread`), and of
 a file no build file names (a command the reader does not know may compile it) and no source includes (it is
@@ -57,7 +57,9 @@ def _unnamed(
     included = _included(project.read_text(source.path) for source in sources)
     for source in left:
         name = PurePosixPath(source.path).name
-        if not any(name in text for text in read) and name not in included:
+        # The name as a whole path word: `util.cpp` and `metadata.c` do not name `util.c` and `data.c` (#813).
+        named = re.compile(rf"(?<![\w.-]){re.escape(name)}(?![\w.-])")
+        if not any(named.search(text) for text in read) and name not in included:
             yield source
 
 

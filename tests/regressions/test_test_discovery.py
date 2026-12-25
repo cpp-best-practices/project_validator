@@ -11,7 +11,8 @@ import json
 import unittest
 
 from project_validator.core import Check, Status
-from tests.support import checks_named, ci, run_in_layout
+from project_validator.facts import Command
+from tests.support import checks_named, ci, project_facts, run_in_layout
 
 STATIC_ANALYSIS, TESTS_RUN, TYPE_CHECKING = checks_named("static-analysis", "tests-run", "type-checking")
 JUNIT_5_IMPORT = (
@@ -136,6 +137,23 @@ class JavaScriptTestLayoutTests(unittest.TestCase):
                 script = JEST_THROUGH_NODE.format(path=path)
                 _tests_run_in(self, "npm JavaScript", {"a.test.js": "", **_scripts(test=script), **ci("npm test")})
 
+    def test_node_running_a_package_s_bin_runs_that_bin(self) -> None:
+        """`node ./node_modules/.bin/jest` runs jest, as `npx jest` does (#844)."""
+        for script in ("node ./node_modules/.bin/jest", "node --max-old-space-size=4096 node_modules/.bin/jest --ci"):
+            with self.subTest(script=script):
+                _tests_run_in(self, "npm JavaScript", {"a.test.js": "", **_scripts(test=script), **ci("npm test")})
+
+    def test_node_launches_only_a_package_s_bin(self) -> None:
+        """node's own options are skipped; a script outside `node_modules/.bin` stays node's (#844)."""
+        for line, launched in (
+            ("node -r ts-node/register node_modules/.bin/jest", [("node_modules/.bin/jest",)]),
+            ("node tools/eslint .", []),
+            ("node", []),
+        ):
+            with self.subTest(line=line):
+                found = project_facts({"package.json": "{}", **ci(line)}).of(Command)
+                self.assertEqual([each.argv for each in found if each.argv[0] != "node"], launched)
+
     def test_borp_runs_the_node_test_files_it_is_configured_with(self) -> None:
         """borp, a node:test runner, runs the files of .borp.yaml (fastify)."""
         files = {
@@ -150,7 +168,7 @@ class JavaScriptTestLayoutTests(unittest.TestCase):
         """An unknown runner of the `test` script is run or unknown, never a confident miss (zod)."""
         files = {"a.test.js": "", **_scripts(test="vitest run"), **ci("nub run test")}
         result = run_in_layout(self, "npm JavaScript", TESTS_RUN, files)
-        self.assertIn(result.status, (Status.PASS, Status.ERROR), result)
+        self.assertIn(result.status, (Status.PASS, Status.UNKNOWN), result)
 
     def test_xo_is_an_eslint_wrapper_that_lints(self) -> None:
         """xo, an eslint wrapper, is a static analyzer (got)."""
@@ -197,4 +215,4 @@ class EaskCommandTests(unittest.TestCase):
         """An Eask command calling ert-run-tests-batch-and-exit runs the tests, or is unknown, never a miss (evil)."""
         files = {"Eask": EASK_COMMAND, **ERT_TEST, **ci("eask run command test")}
         result = run_in_layout(self, "Eask package", TESTS_RUN, files)
-        self.assertIn(result.status, (Status.PASS, Status.ERROR), result)
+        self.assertIn(result.status, (Status.PASS, Status.UNKNOWN), result)

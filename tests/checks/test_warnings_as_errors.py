@@ -95,7 +95,7 @@ class WarningsAsErrorsTests(unittest.TestCase):
                 configure = ci_running(provider, "cmake -S . -B build -DCMAKE_COMPILE_WARNING_AS_ERROR:BOOL=ON")
                 result = self._run(configure)
                 if provider in OUTSIDE_TRIGGER:
-                    self.assertEqual(result.status, Status.ERROR, result)
+                    self.assertEqual(result.status, Status.UNKNOWN, result)
                 else:
                     self.assertEqual(result, Result.passed("warnings are treated as errors with -Werror"))
 
@@ -104,10 +104,37 @@ class WarningsAsErrorsTests(unittest.TestCase):
             with self.subTest(ci=provider):
                 result = self._run(ci_running(provider, "cmake -S . -B build -DCMAKE_CXX_FLAGS=-Werror"))
                 if provider in OUTSIDE_TRIGGER:
-                    self.assertEqual(result.status, Status.ERROR, result)
+                    self.assertEqual(result.status, Status.UNKNOWN, result)
                 else:
                     self.assertEqual(result.status, Status.PASS)
                     self.assertEqual(result.message, "warnings are treated as errors with -Werror")
+
+    def test_werror_given_to_a_formatter_or_analyzer_is_not_the_compilers(self) -> None:
+        """#958: a flag on a tool's own command line is that tool's; the build a launcher runs is the compiler's."""
+        files = {
+            "CMakeLists.txt": "project(app C)\nadd_executable(app main.c)\n",
+            "main.c": "int main(void) { return 0; }\n",
+            ".clang-format": "BasedOnStyle: LLVM\n",
+        }
+        for step, treated in (
+            ("clang-format --dry-run -Werror main.c", False),
+            ("clang-tidy main.c -- -Werror", False),
+            ("scan-build make CFLAGS=-Werror", True),
+            ("gcc -Werror -c main.c", True),
+            # A test run builds.
+            ("make check CFLAGS=-Werror", True),
+            ("bazel test --copt=-Werror //...", True),
+            # A build that runs an analyzer is the compiler's.
+            ("cmake -B build -DCMAKE_C_FLAGS=-Werror -DCMAKE_C_CLANG_TIDY=clang-tidy", True),
+            ("clang-format-18 --dry-run -Werror main.c", False),
+            # One step: each command is judged on its own.
+            ("gcc -Werror -c main.c && clang-format --dry-run -Werror main.c", True),
+            ("gcc -c main.c\nclang-format --dry-run -Werror main.c", False),
+            ("shellcheck -Werror build.sh", False),
+        ):
+            with self.subTest(step=step), temp_project({**files, **github_job("ubuntu-latest", step)}) as root:
+                result = warnings_as_errors.run(make_context(root))
+                self.assertEqual("C: warnings are treated as errors with -Werror" in result.message, treated, result)
 
     def test_passes_with_the_cmake_variable_in_a_preset(self) -> None:
         for value in ('"ON"', "true", '{"type": "BOOL", "value": "ON"}'):

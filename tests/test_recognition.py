@@ -140,7 +140,12 @@ class UnrecognisedSuffixTests(unittest.TestCase):
             mapped["unrecognised_suffixes"],
             [{"suffix": ".odin", "files": 2}, {"suffix": ".awk", "files": 1}, {"suffix": ".nim", "files": 1}],
         )
-        self.assertEqual(mapped["ecosystems"], {"C": ["build file meson.build"]})
+        self.assertEqual(mapped["ecosystems"], {"C": ["build file meson.build"], "Meson": ["meson.build files"]})
+
+    def test_a_suffix_a_source_has_is_recognised_on_a_file_that_is_no_source(self) -> None:
+        """A `.ts` video beside TypeScript is binary, so no source, but its suffix is no unknown language."""
+        with _structure({"src/a.ts": "export {};\n", "media/clip.ts": "G\x00\x00\x10"}) as structure:
+            self.assertEqual(structure.unrecognised_suffixes, ())
 
     def test_a_version_number_is_no_suffix(self) -> None:
         """A file named for a version (`3.12.0`, pyenv) has no suffix (#198, #241)."""
@@ -230,8 +235,9 @@ class FormatRecognitionTests(unittest.TestCase):
             [{"directory": ".", "role": "product", "build_systems": [], "languages": ["Widget"], "formats": ["WDATA"]}],
         )
 
-    def test_configuration_directories_are_read_as_product_code_and_other_hidden_ones_are_not(self) -> None:
-        files = {".github/settings.wdata": "", ".github/scripts/run.wdg": "", ".hidden/a.wdata": "", "README.md": ""}
+    def test_hidden_directories_are_read_as_product_code_but_tool_state(self) -> None:
+        """Every hidden directory but tool state and caches is read (#810)."""
+        files = {".github/settings.wdata": "", ".github/scripts/run.wdg": "", ".cache/a.wdata": "", "README.md": ""}
         with _context(files) as context:
             self.assertEqual((context.structure.languages, context.structure.formats), (WIDGET, {"WDATA"}))
             sources = sorted((found.path, found.language, found.role) for found in context.facts.of(SourceFile))

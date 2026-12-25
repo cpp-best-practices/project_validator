@@ -39,8 +39,7 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "primary": []
     },
     {
       "build_systems": [
@@ -72,6 +71,11 @@
       ],
       "origin": "coverage.out",
       "output": "Go test binaries and coverage profiles"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "go.mod",
+      "reader": "cgo"
     },
     {
       "kind": "ConfigurationFile",

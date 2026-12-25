@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 import unittest
+from dataclasses import replace
+from typing import ClassVar
 
+from project_validator.build_systems.cmake.build import built_targets
 from project_validator.checks.tests_run import _answers, tests_run
 from project_validator.core import Options, Result, Status
 from project_validator.ecosystems import C_FAMILY
@@ -96,8 +99,11 @@ class CtestRunsTests(unittest.TestCase):
                     f"{NO_C_TESTS}; not counted: CMakeLists.txt:2:1 (add_test): the CTest test fake runs `{shown}`, "
                     "which tests nothing",
                 )
-        real = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND ${CMAKE_COMMAND} -E env X=1 t)\n"}
-        self.assertEqual(self._run({**real, **github_job("ubuntu-latest", "ctest")}).status, Status.PASS)
+        # Another cmake mode, cmake with no mode, and another program's `-E`: real tests.
+        for command in ("${CMAKE_COMMAND} -E env X=1 t", "${CMAKE_COMMAND} -E", "t -E echo"):
+            with self.subTest(command=command):
+                real = {"CMakeLists.txt": f"enable_testing()\nadd_test(NAME t COMMAND {command})\n"}
+                self.assertEqual(self._run({**real, **github_job("ubuntu-latest", "ctest")}).status, Status.PASS)
 
     def test_fails_when_ci_never_runs_ctest(self) -> None:
         cmake = {"CMakeLists.txt": "include(CTest)\ncatch_discover_tests(tests)\n"}
@@ -110,10 +116,98 @@ class CtestRunsTests(unittest.TestCase):
     def test_passes_when_any_ci_provider_runs_ctest(self) -> None:
         cmake = {"CMakeLists.txt": "include(CTest)\nadd_test(NAME t COMMAND t)\n"}
         for provider in CI_FILES:
-            for command in ("ctest --test-dir build", "cmake --build build --target test", "cmake --workflow ci"):
+            for command in (
+                "ctest --test-dir build",
+                "cmake --build build --target test",
+                "cmake --build build -t test",
+                "cmake --build build --target RUN_TESTS",
+                "cmake --build build --target all test",
+                "cmake --build build -t all -t test",
+                "cmake --workflow ci",
+            ):
                 with self.subTest(ci=provider, command=command):
-                    status = Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS
+                    status = Status.UNKNOWN if provider in OUTSIDE_TRIGGER else Status.PASS
                     self.assertEqual(self._run({**cmake, **ci_running(provider, command)}).status, status)
+
+
+class BuiltTargetsTests(unittest.TestCase):
+    def test_the_targets_after_each_target_option_up_to_the_next_option(self) -> None:
+        """`cmake --build` builds every target named, else `all` (#846)."""
+        found = {
+            ("cmake", "--build", "b", "--target", "a", "test", "-j", "4"): ["a", "test"],
+            ("cmake", "--build", "b", "-t", "a", "--verbose", "-t", "test"): ["a", "test"],
+            ("cmake", "--build", "b", "--target"): ["all"],
+            ("cmake", "--build", "b"): ["all"],
+        }
+        for argv, expected in found.items():
+            with self.subTest(argv=argv):
+                self.assertEqual(built_targets(argv), expected)
+
+
+class BuildFolderElsewhereTests(unittest.TestCase):
+    """A build folder configured from the project is the project's wherever it is (upstream #770)."""
+
+    CMAKE: ClassVar[dict[str, str]] = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND t)\n"}
+
+    def _status(self, *steps: str) -> Status:
+        files = {**self.CMAKE, **github_job("ubuntu-latest", *steps)}
+        return run_in_every_layout(self, tests_run, files, c_family_layouts_built_with(tests_run, "CMake")).status
+
+    def test_tests_run_in_a_build_folder_outside_the_workspace_count(self) -> None:
+        configured = ("cmake -S . -B /tmp/build", "cmake --build /tmp/build")
+        for steps in (
+            (*configured, "cd /tmp/build && ctest"),
+            (*configured, "cd /tmp/build && cmake --build . --target test"),
+            ('mkdir /tmp/build && cd /tmp/build && cmake "$GITHUB_WORKSPACE" && make && ctest',),
+            ("mkdir -p /tmp/b", 'cd /tmp/b && cmake -S "$GITHUB_WORKSPACE" -B .', "cd /tmp/b && ctest"),
+            ('cd /tmp/b && cmake "$GITHUB_WORKSPACE/"', "cd /tmp/b && ctest"),
+            ("cmake -S . -B/tmp/build", "cd /tmp/build && ctest"),
+        ):
+            with self.subTest(steps=steps):
+                self.assertEqual(self._status(*steps), Status.PASS)
+
+    def test_a_folder_outside_that_the_project_does_not_configure_is_not_the_project_s(self) -> None:
+        for steps in (
+            ("cmake -S . -B /tmp/build", "cd /tmp/other && ctest"),
+            ("cd /tmp/build && cmake /opt/dep && ctest",),
+            ("cmake -S . -B/tmp/other", "cd /tmp/build && ctest"),
+            ('cd /tmp/build && cmake "$GITHUB_WORKSPACE" -B /tmp/other', "cd /tmp/build && ctest"),
+            ("cd .. && ctest",),
+            ("cmake -S . -b /tmp/build", "cd /tmp/build && ctest"),
+            ("cmake -S . -DOUT=/tmp/build -B", "cd /tmp/build && ctest"),
+        ):
+            with self.subTest(steps=steps):
+                self.assertEqual(self._status(*steps), Status.FAIL)
+
+
+class TestTargetTests(unittest.TestCase):
+    """The `test` target of a CMake build tree runs CTest, whichever generator builds it (upstream #798)."""
+
+    def _result(self, *steps: str) -> Result:
+        files = {**BuildFolderElsewhereTests.CMAKE, **github_job("ubuntu-latest", "cmake -S . -B build", *steps)}
+        return run_in_every_layout(self, tests_run, files, c_family_layouts_built_with(tests_run, "CMake"))
+
+    def test_make_or_ninja_test_in_a_cmake_build_tree_runs_ctest(self) -> None:
+        for step in ("cd build && make test", "make -C build test", "cd build && ninja test", "ninja -C build test"):
+            with self.subTest(step=step):
+                result = self._result(step)
+                self.assertEqual(result.status, Status.PASS)
+                self.assertIn("ctest", result.message)
+                self.assertNotIn("meson", result.message)
+
+    def test_the_test_target_of_a_tree_configured_where_it_runs_runs_ctest(self) -> None:
+        """`cd build && cmake ..` makes `build` a CMake build tree, though no `-B` names it."""
+        configure = "mkdir build && cd build && cmake .."
+        for step, status in (("cd build && make test", Status.PASS), ("cd elsewhere && make test", Status.FAIL)):
+            with self.subTest(step=step):
+                files = {**BuildFolderElsewhereTests.CMAKE, **github_job("ubuntu-latest", configure, step)}
+                layouts = c_family_layouts_built_with(tests_run, "CMake")
+                self.assertEqual(run_in_every_layout(self, tests_run, files, layouts).status, status)
+
+    def test_another_target_or_folder_runs_no_tests(self) -> None:
+        for step in ("cd build && make all", "cd other && make test"):
+            with self.subTest(step=step):
+                self.assertEqual(self._result(step).status, Status.FAIL)
 
 
 class MesonTestsTests(unittest.TestCase):
@@ -136,6 +230,21 @@ class MesonTestsTests(unittest.TestCase):
             result,
             Result.failed(f"{meson}: 1 file, {NOT_RUN_C}", RUN_C),
         )
+
+    def test_a_meson_build_folder_outside_the_workspace_is_the_project_s(self) -> None:
+        """As a CMake one is (upstream #770)."""
+        files = {"tests/meson.build": "test('unit', exe)\n"}
+        for setup, status in (
+            ("meson setup /tmp/build", Status.PASS),
+            ("meson setup --wipe /tmp/build", Status.PASS),
+            ("meson setup --buildtype release -Dx=1 /tmp/build", Status.PASS),
+            ("meson setup --buildtype /tmp/build", Status.FAIL),
+            ("meson configure /tmp/build", Status.FAIL),
+            ("cmake setup /tmp/build", Status.FAIL),
+        ):
+            with self.subTest(setup=setup):
+                steps = github_job("ubuntu-latest", setup, "cd /tmp/build && meson test")
+                self.assertEqual(self._run({**files, **steps}).status, status)
 
     def test_passes_when_ci_runs_meson_test(self) -> None:
         for command in ("meson test -C build", "ninja -C build test"):
@@ -210,7 +319,7 @@ class PythonTestsRunTests(unittest.TestCase):
         for provider in UNSTRUCTURED_CI_FILES:
             with self.subTest(ci=provider):
                 result = self._run({"tests/test_app.py": "", **ci_running(provider, "make")})
-                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(result.status, Status.UNKNOWN)
                 self.assertEqual(
                     result.message, "whether CI runs the tests is unknown: some of what it runs could not be read"
                 )
@@ -325,12 +434,15 @@ class MixedLanguageTestsRunTests(unittest.TestCase):
         result = run_as(self, tests_run, dict(WELL_CONFIGURED), CXX, PYTHON)
         self.assertEqual(
             result,
-            Result.failed(
-                f"C++: {CTEST_TESTS}: 2 files, run by ctest; "
-                "Python: no tests found (test_*.py, *_test.py or tests/*_tests.py files)",
-                f"Python: add tests ({PYTHON_TESTS}), and {RUN_PYTHON}",
+            replace(
+                Result.failed(
+                    f"C++: {CTEST_TESTS}: 2 files, run by ctest; "
+                    "Python: no tests found (test_*.py, *_test.py or tests/*_tests.py files)",
+                    f"Python: add tests ({PYTHON_TESTS}), and {RUN_PYTHON}",
+                ),
             ),
         )
+        self.assertEqual(result.histogram, (((), 0.5), (("absent",), 0.5)))  # C++'s lines still fill (#930)
 
 
 class TestKindsTests(unittest.TestCase):
@@ -598,7 +710,7 @@ class CrossLanguageTestsTests(unittest.TestCase):
         for found in (files, {**files, "CMakeLists.txt": cmake}):
             with self.subTest(cmake=found["CMakeLists.txt"]):
                 result = self._result(found, ".", "C++")
-                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(result.status, Status.UNKNOWN)
                 self.assertTrue(result.message.startswith("whether CI runs the tests is unknown"), result.message)
 
 

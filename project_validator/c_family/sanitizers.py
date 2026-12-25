@@ -26,6 +26,7 @@ from project_validator.facts import ActionStep, CiJob, Command, Facts, resolved
 from project_validator.facts.arguments import option_values, program
 from project_validator.facts.build import Applies, BuildSetting, BuildUse, CompilerOption
 from project_validator.facts.flags import flag_requirement
+from project_validator.facts.paths import directory_of
 from project_validator.facts.practices import (
     Evidence,
     Found,
@@ -37,7 +38,7 @@ from project_validator.facts.practices import (
     always,
 )
 from project_validator.facts.testing import TestFile
-from project_validator.facts.tools import owner
+from project_validator.facts.tools import advisory_of, owner, reports_only
 from project_validator.tools.toolchains import Flag
 
 _LIST = r"(?:[\w-]+,)*{}(?:,[\w-]+)*"
@@ -58,10 +59,7 @@ _OPTIONS = {
     TSAN.name: _option_names("THREAD"),
     MSAN.name: _option_names("MEMORY"),
 }
-_MESON_VALUES = {ASAN.name: "address", UBSAN.name: "undefined", TSAN.name: "thread", MSAN.name: "memory"}
-
-
-# Each sanitizer's option, by the name `-fsanitize=` gives it.
+# Each sanitizer's short name, as `-fsanitize=`, Meson's `b_sanitize` and the fuzzing actions' `sanitizer` give it.
 _SHORT = {ASAN.name: "address", UBSAN.name: "undefined", TSAN.name: "thread", MSAN.name: "memory"}
 
 
@@ -80,12 +78,12 @@ def option_sanitizers(facts: Facts, build: Build, definitions: Mapping[str, str]
 def _configured(flag: Flag) -> tuple[str, ...]:
     """CI command-line settings that turn the sanitizer on: the CMake option or Meson's `-Db_sanitize=...`."""
     option = _OPTIONS[flag.name].pattern.removeprefix("(?:^|_)").removesuffix("$")
-    return (rf"\w*{option}(?::BOOL)?={TRUE_CONSTANT}", rf"b_sanitize={_LIST.format(_MESON_VALUES[flag.name])}\b")
+    return (rf"\w*{option}(?::BOOL)?={TRUE_CONSTANT}", rf"b_sanitize={_LIST.format(_SHORT[flag.name])}\b")
 
 
 def _settings(flag: Flag) -> tuple[Found]:
     """Build settings that turn the sanitizer on: the option defaulting to on, or `b_sanitize` naming it."""
-    option, value = _OPTIONS[flag.name], _MESON_VALUES[flag.name]
+    option, value = _OPTIONS[flag.name], _SHORT[flag.name]
 
     def found(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
         for setting in facts.of(BuildSetting):
@@ -138,18 +136,28 @@ def _memcheck(argv: tuple[str, ...]) -> bool:
     if name == "valgrind":
         return True
     if name == "ctest":
+        # The memory check is the action `-T` names; `-R memcheck` and `-L memcheck` only select tests (#836).
+        actions = option_values(argv, "-T", "--test-action")
         dashboards = option_values(argv, "-D", "--dashboard")
-        return any(word.lower() == "memcheck" for word in argv) or any(map(_MEMCHECK_DASHBOARD.fullmatch, dashboards))
+        memcheck = any(action.lower() == "memcheck" for action in actions)
+        return memcheck or any(map(_MEMCHECK_DASHBOARD.fullmatch, dashboards))
     if name == "meson":
-        return bool(re.search(r"--(?:wrapper|wrap)[= ]\S*valgrind", line))
+        # The wrapper's own command line must make valgrind fail on memory errors (#820).
+        wrappers = option_values(argv, "--wrapper", "--wrap")
+        return any(_wrapped_valgrind(wrapper) for wrapper in wrappers)
     return False
+
+
+def _wrapped_valgrind(wrapper: str) -> bool:
+    words = tuple(wrapper.split())
+    return program(words) == "valgrind" and not reports_only(words)
 
 
 def _valgrind(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
     """CI commands that run valgrind's memcheck and can fail a change before merge, and CTest's memory checker found
     as valgrind in the build files (behind an option, like a sanitizer flag)."""
     for command in facts.of(Command):
-        if not command.advisory and _memcheck(resolved(command)):
+        if not advisory_of(command) and _memcheck(resolved(command)):
             yield Evidence(f"CI ({command.origin.path}: valgrind memcheck)", shown="valgrind memcheck")
     for setting in facts.of(BuildSetting):
         if setting.name == "MEMORYCHECK_COMMAND" and PurePosixPath(setting.value).name == "valgrind":
@@ -158,8 +166,8 @@ def _valgrind(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
 
 # The sanitizer ClusterFuzzLite and CIFuzz build fuzzers with, unless `sanitizer:` says.
 _FUZZ_DEFAULT = "address"
-_FUZZ_SANITIZERS = {ASAN.name: "address", UBSAN.name: "undefined"}
-# What fuzz targets running under a sanitizer is shown as: only what they reach (ground-truth rule 8), so it warns.
+_FUZZ_SANITIZERS = {name: _SHORT[name] for name in (ASAN.name, UBSAN.name)}
+# What fuzz targets running under a sanitizer is shown as: only what they reach (docs/rules.md section 2), so it warns.
 FUZZED = "fuzz targets"
 
 
@@ -198,7 +206,7 @@ def _threaded_units(facts: Facts) -> frozenset[str]:
     )
     paths = (marker.origin.path for marker in found if _tsan_runs(marker.applies))
     units = tuple(unit.directory for unit in facts.of(Unit))
-    return frozenset(owner(str(PurePosixPath(path).parent), units) for path in paths)
+    return frozenset(owner(directory_of(path), units) for path in paths)
 
 
 def _tsan_runs(applies: Applies) -> bool:

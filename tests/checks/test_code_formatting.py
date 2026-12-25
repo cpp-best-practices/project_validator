@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import unittest
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import ClassVar
 
 from project_validator.checks.code_formatting import code_formatting
@@ -11,8 +12,8 @@ from project_validator.ecosystems import C_FAMILY
 from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.python import PYTHON
 from project_validator.ecosystems.rust import RUST
-from project_validator.facts import Facts
-from project_validator.facts.formatting import FORMAT, Enforcement
+from project_validator.facts import Command, Facts
+from project_validator.facts.formatting import FORMAT, Enforcement, flagged
 from project_validator.facts.tools import ToolRun
 from project_validator.policy.formatting import judge_formatting
 from project_validator.questions import Answer
@@ -107,7 +108,7 @@ class CodeFormattingTests(unittest.TestCase):
             for command in commands:
                 with self.subTest(ci=provider, command=command):
                     result = self._run({**CLANG_FORMAT, **ci_running(provider, command)})
-                    self.assertEqual(result.status, Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS)
+                    self.assertEqual(result.status, Status.UNKNOWN if provider in OUTSIDE_TRIGGER else Status.PASS)
 
     def test_rewriting_files_enforces_nothing_unless_a_change_fails_or_is_committed(self) -> None:
         rewrite = "clang-format -i src/*"
@@ -115,6 +116,8 @@ class CodeFormattingTests(unittest.TestCase):
         self.assertEqual(result, Result.failed(REWRITES.format("clang-format"), self.HINT))
         for files in (
             github_job("ubuntu-latest", rewrite, "git diff --exit-code"),
+            # A tested diff whose failure exits non-zero (#808).
+            github_job("ubuntu-latest", rewrite, "if ! git diff --exit-code; then echo 'run clang-format'; exit 1; fi"),
             github_job("ubuntu-latest", rewrite, "git commit -am 'Format' && git push"),
             _uses({"run": rewrite}, {"uses": "stefanzweifel/git-auto-commit-action@v5"}),
             # A pre-commit hook fails when it changes a file.
@@ -187,7 +190,7 @@ class CodeFormattingTests(unittest.TestCase):
         for provider in UNSTRUCTURED_CI_FILES:
             with self.subTest(ci=provider):
                 result = self._run({**CLANG_FORMAT, **ci_running(provider, "cmake --build build")})
-                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(result.status, Status.UNKNOWN)
                 self.assertEqual(
                     result.message,
                     "whether CI enforces the formatting is unknown: some of what it runs could not be read",
@@ -197,7 +200,7 @@ class CodeFormattingTests(unittest.TestCase):
                 self.assertEqual(allowed.status, Status.FAIL)
                 # What is read counts, unknowns or not.
                 checked = self._run({**CLANG_FORMAT, **ci_running(provider, "clang-format -n -Werror src/*")})
-                self.assertEqual(checked.status, Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS)
+                self.assertEqual(checked.status, Status.UNKNOWN if provider in OUTSIDE_TRIGGER else Status.PASS)
 
 
 class PythonCodeFormattingTests(unittest.TestCase):
@@ -217,6 +220,31 @@ class PythonCodeFormattingTests(unittest.TestCase):
                 with self.subTest(ci=provider, tool=tool):
                     result = self._run(ci_running(provider, command))
                     assert_in_ci(self, provider, result, Result.passed(f"CI enforces the {tool} style"))
+
+    def test_black_s_diff_alone_fails_nothing(self) -> None:
+        """black exits 0 with `--diff` unless `--check` is given, and writes nothing (#905)."""
+        for line in ("black --diff .", "python -m black --diff src", "black --diff . && git diff --exit-code"):
+            with self.subTest(line=line):
+                self.assertEqual(self._run(github_job("x", line)).status, Status.FAIL)
+        self.assertEqual(
+            self._run(github_job("x", "black --diff --check .")), Result.passed("CI enforces the black style")
+        )
+
+    def test_a_claim_built_in_the_test_reads_what_only_reports(self) -> None:
+        """`flagged` called in the test, so each of its mutants is in force (#905): a `reports` word, without a
+        `checks` word, makes a run that neither checks nor applies."""
+        claim = flagged(("black",), checks=("--check",), reports=("--diff",))
+        cases = {
+            "black --diff .": None,
+            "black --diff --check .": True,
+            "black .": True,  # applied, and the job fails on the diff
+        }
+        for line, checks in cases.items():
+            with self.subTest(line=line), temp_project(github_job("x", line, "git diff --exit-code")) as root:
+                facts = make_context(root).facts
+                [command] = [found for found in facts.of(Command) if found.line.startswith("black")]
+                run = claim(command, facts)
+                self.assertEqual(None if run is None else Enforcement.CHECK in run.provides[FORMAT], checks)
 
     def test_formatter_actions_pass(self) -> None:
         for step, tool in (
@@ -352,11 +380,14 @@ class UnitCodeFormattingTests(unittest.TestCase):
         result = self._run({**self.WORKSPACE, **github_job("ubuntu-latest", "cd a && cargo fmt --check")})
         self.assertEqual(
             result,
-            Result.failed(
-                "a: CI enforces the rustfmt style; b: CI never runs rustfmt; its formatting is not enforced",
-                "b: consider a CI job that runs cargo fmt --check",
+            replace(
+                Result.failed(
+                    "a: CI enforces the rustfmt style; b: CI never runs rustfmt; its formatting is not enforced",
+                    "b: consider a CI job that runs cargo fmt --check",
+                ),
             ),
         )
+        self.assertEqual(result.histogram, (((), 0.5), (("absent",), 0.5)))  # unit a still fills (#930)
 
     def test_a_run_from_the_root_formats_every_unit(self) -> None:
         result = self._run({**self.WORKSPACE, **github_job("ubuntu-latest", "cargo fmt --all --check")})
@@ -374,13 +405,16 @@ class MixedLanguageCodeFormattingTests(unittest.TestCase):
         result = run_as(self, code_formatting, dict(WELL_CONFIGURED), CXX, PYTHON)
         self.assertEqual(
             result,
-            Result.failed(
-                "C++: .clang-format is defined and CI runs clang-format; "
-                "Python: CI never runs ruff format, black, autopep8 or yapf; its formatting is not enforced",
-                "Python: consider a CI job that runs ruff format --check (or black --check, autopep8 --diff "
-                "--exit-code or yapf --diff)",
+            replace(
+                Result.failed(
+                    "C++: .clang-format is defined and CI runs clang-format; "
+                    "Python: CI never runs ruff format, black, autopep8 or yapf; its formatting is not enforced",
+                    "Python: consider a CI job that runs ruff format --check (or black --check, autopep8 --diff "
+                    "--exit-code or yapf --diff)",
+                ),
             ),
         )
+        self.assertEqual(result.histogram, (((), 0.5), (("absent",), 0.5)))  # C++'s lines still fill (#930)
 
     def test_passes_when_every_language_is_formatted(self) -> None:
         workflow = WELL_CONFIGURED[GITHUB_WORKFLOW] + "      - run: ruff format --check\n"
@@ -397,18 +431,19 @@ class AnswerTests(unittest.TestCase):
             Result(status=Status.SKIP, message="no known tool formats Lang"),
         )
 
-    def test_a_language_only_auxiliary_code_uses_is_judged_as_advisory(self) -> None:
+    def test_a_language_only_auxiliary_code_uses_is_judged_and_labelled(self) -> None:
         files = {"meson.build": "project('app', 'cpp')\n", "src/a.cpp": "", "docs/conf.py": "", **CLANG_FORMAT}
-        files |= github_job("ubuntu-latest", "clang-format -n -Werror src/a.cpp")
+        files |= github_job("ubuntu-latest", "clang-format -n -Werror src/a.cpp", "meson format -q -r")
         with temp_project(files) as root:
             # Python in docs/ is product unless named: a folder name makes nothing auxiliary.
             self.assertEqual(code_formatting.run(make_context(root)).status, Status.FAIL)
             context = make_context(root, auxiliary=("docs",))
             self.assertIn("Python", context.structure.languages)
             result = code_formatting.run(context)
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)  # its FAIL is a FAIL, at half weight (#934)
         self.assertIn(
-            "C++: .clang-format is defined and CI runs clang-format; Python (auxiliary: docs): CI never runs ",
+            "C++: .clang-format is defined and CI runs clang-format; Meson: CI enforces the meson format style; "
+            "Python (auxiliary: docs): CI never runs ",
             result.message,
         )
         self.assertFalse(any("auxiliary code" in detail for detail in result.details), result.details)

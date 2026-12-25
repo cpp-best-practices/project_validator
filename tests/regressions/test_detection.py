@@ -14,7 +14,6 @@ from project_validator.checks.schema_declared import schema_declared
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Status
-from project_validator.facts.auxiliary import STRAY, AuxiliaryCode, Selectors
 from project_validator.facts.jobs import Job
 from project_validator.facts.roles import fixture_data, role
 from project_validator.project_map import ProjectStructure
@@ -124,14 +123,11 @@ class AuxiliaryLanguageTests(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertEqual(_root_unit_languages({**crate, **scripts}), frozenset({"Rust", "Shell"}))
 
-    def test_a_stray_language_s_tests_are_test_code(self) -> None:
-        """One root script plus three test scripts: Shell is the product's; stray selection marks the tests apart."""
+    def test_a_language_of_a_root_script_and_tests_is_the_products(self) -> None:
+        """One root script plus three test scripts: Shell is the product's."""
         crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200, "install.sh": "true\n"}
         tests = {f"tests/run{index}.sh": "true\n" * 20 for index in range(3)}
         self.assertEqual(_root_unit_languages({**crate, **tests}), frozenset({"Rust", "Shell"}))
-        stray = Selectors.parse((), (), (), {"Shell"})
-        self.assertEqual(stray.matching("install.sh", "Shell"), STRAY)
-        self.assertEqual(stray.matching("tests/run0.sh", "Shell"), "only in test code")
 
     def test_a_language_a_build_declares_or_of_the_products_ecosystem_or_alone_is_not_stray(self) -> None:
         crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200}
@@ -145,18 +141,13 @@ class AuxiliaryLanguageTests(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertIn(language, _root_unit_languages(files))
 
-    def test_primary_keeps_a_stray_language_the_products(self) -> None:
-        crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200, "install.sh": "true\n"}
-        with temp_project(crate) as root:
-            context = make_context(root, primary=("rust", "shell"))
-            self.assertEqual(context.facts.of(AuxiliaryCode)[0].stray, ())
-
     def test_a_format_only_in_auxiliary_files_is_not_the_products(self) -> None:
-        """Notebooks that are test inputs are auxiliary; tests-run does not fail for them (black)."""
+        """Notebooks among the tests are auxiliary: labelled, and failing at half weight until run or named test data
+        (black; #934)."""
         notebook = '{"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": []}\n'
         files = {**RUST, "tests/data/jupyter/a.ipynb": notebook, **github_job("ubuntu-latest", "cargo test")}
         result = run_check(tests_run, files)
-        self.assertNotEqual(result.status, Status.FAIL, result)
+        self.assertEqual(result.status, Status.FAIL, result)
         self.assertIn("Jupyter (tests only)", result.message)
 
     def test_editor_settings_files_are_not_sources(self) -> None:

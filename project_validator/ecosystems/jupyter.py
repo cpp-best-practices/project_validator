@@ -10,6 +10,8 @@ import json
 import re
 
 from project_validator.ecosystems.model import Ecosystem
+from project_validator.ecosystems.python import RUFF_FORMATS
+from project_validator.ecosystems.python.analysis import ruff_check, ruff_fixes
 from project_validator.facts import Command, Facts, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import has_option, program, starts_with
@@ -17,7 +19,7 @@ from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.manifests import load_json
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Run, defined_by, either, when
+from project_validator.facts.tools import Run, defined_by, either
 from project_validator.facts.wellformed import ParseError, Parser, decoded
 
 JUPYTER = "Jupyter"
@@ -77,16 +79,14 @@ NOTEBOOK_RUNS = test_runner(
 )
 
 
-# --- Formatting and linting: ruff reads notebooks; nbQA runs the other tools on their cells ---------------------------
+# --- Formatting and linting: ruff reads notebooks (its pre-commit hooks from v0.6.0, #908); nbQA runs the other tools
+# on their cells ------------------------------------------------------------------------------------------------------
 
 RUFF_FORMAT = format_tool(
     name="ruff format",
     languages=JUPYTER_ONLY,
     can={Enforcement.CHECK: "ruff format --check notebooks", Enforcement.APPLY: "ruff format notebooks"},
-    formats=either(
-        flagged(("ruff", "format"), checks=("--check", "--diff", "--exit-non-zero-on-format")),
-        flagged(("nbqa", "ruff", "format"), checks=("--check", "--diff")),
-    ),
+    formats=either(RUFF_FORMATS, flagged(("nbqa", "ruff", "format"), checks=("--check", "--diff"))),
     style=defined_by(settings=("ruff",)),
     reads=("ruff",),
 )
@@ -94,18 +94,23 @@ NBQA_BLACK = format_tool(
     name="nbqa black",
     languages=JUPYTER_ONLY,
     can={Enforcement.CHECK: "nbqa black --check notebooks", Enforcement.APPLY: "nbqa black notebooks"},
-    formats=flagged(("nbqa", "black"), checks=("--check", "--diff")),
+    formats=flagged(("nbqa", "black"), checks=("--check",), reports=("--diff",)),
     style=defined_by(settings=("black",)),
 )
 
 _NBQA_LINTERS = frozenset({"ruff", "flake8", "pylint", "mypy"})
 
 
+def _ruff_notebooks(command: Command, facts: Facts) -> Run | None:
+    return analysed(advisory=ruff_fixes(command, facts)) if _lints_notebooks(command) else None
+
+
 def _lints_notebooks(command: Command) -> bool:
-    """`ruff check`, or nbQA running a linter on the cells (`nbqa ruff`, not `nbqa ruff format`)."""
-    argv = resolved(command)
-    if starts_with(argv, ("ruff", "check")) is not None:
+    """`ruff check` or its pre-commit hooks, or nbQA running a linter on the cells (`nbqa ruff`, not `nbqa ruff
+    format`)."""
+    if ruff_check(command):
         return True
+    argv = resolved(command)
     return (
         program(argv) == "nbqa" and argv[1:2] in {(tool,) for tool in _NBQA_LINTERS} and argv[1:3] != ("ruff", "format")
     )
@@ -115,7 +120,7 @@ RUFF_CHECK = analyzer(
     name="ruff check",
     languages=JUPYTER_ONLY,
     how="ruff check notebooks (or nbqa ruff, nbqa flake8, nbqa pylint)",
-    analyses=when(_lints_notebooks, analysed),
+    analyses=_ruff_notebooks,
     rules=defined_by(named=("ruff.toml", ".ruff.toml"), settings=("ruff",)),
     reads=("ruff",),
 )

@@ -152,6 +152,19 @@
       "group": "You could also use",
       "subject": "commit message lint",
       "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+    },
+    {
+      "data": {
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
+      },
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -235,7 +248,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "PHP",
+            "tracked": 17,
             "unit": "."
           }
         ]
@@ -1223,9 +1238,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "JSON",
             "parsed": [
               "composer.json"
@@ -1244,9 +1257,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1334,7 +1345,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "JSON: 1 JSON file parses, and CI checks it with check-jsonschema; YAML: 6 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "JSON: 1 JSON file parses, and CI reads it with composer; YAML: 6 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1467,11 +1478,6 @@
     "static-analysis": {
       "details": [],
       "message": "PHPStan (phpstan.neon.dist) and Psalm run",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

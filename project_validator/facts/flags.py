@@ -10,8 +10,11 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Iterator
 
+from project_validator import policy_tables
 from project_validator.facts import Facts
+from project_validator.facts.analysis import ANALYSIS, TYPE_CHECK
 from project_validator.facts.build import CompilerOption
+from project_validator.facts.formatting import FORMAT
 from project_validator.facts.practices import Evidence, Found, Requirement
 from project_validator.facts.scopes import Reached
 from project_validator.tools.toolchains import (
@@ -63,13 +66,12 @@ def flag_hints(flag: Flag) -> tuple[str, ...] | None:
 
 def _taking_back(flag: Flag) -> frozenset[str]:
     """Options that undo `flag` project-wide: its `-Wno-` form, or one that silences all warnings (`-w`, `/W0`)."""
-    if flag.name.startswith("-W"):
-        return frozenset({f"-Wno-{flag.name[2:]}", "-w"})
-    if flag.name.startswith("-pedantic"):
-        return frozenset({"-w"})
+    off = policy_tables.load("command_lines")["all_warnings_off"]
     if flag.name.startswith("/W"):
-        return frozenset({"/w", "-w", "/W0", "-W0"})
-    return frozenset()
+        return frozenset(off["msvc"])
+    if flag.name.startswith("-W"):
+        return frozenset({*off["gcc"], f"-Wno-{flag.name[2:]}"})
+    return frozenset(off["gcc"]) if flag.name.startswith("-pedantic") else frozenset()
 
 
 def build_options(flag: Flag, languages: frozenset[str]) -> Found:
@@ -128,7 +130,12 @@ def flag_requirement(
         runs=runs,
         found=_all((build_options(flag, languages), *also)),
         hints=() if hints is None else (*hints, *configured_hints),
+        not_by=_NOT_COMPILING,
     )
+
+
+# Tools that compile nothing: a flag on their command line is theirs.
+_NOT_COMPILING = frozenset({FORMAT, ANALYSIS, TYPE_CHECK})
 
 
 type Also = Callable[[Flag], Iterable[Found]]

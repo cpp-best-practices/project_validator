@@ -17,6 +17,7 @@ from project_validator.build_systems.make import MAKEFILES
 from project_validator.build_systems.model import C_FAMILY
 from project_validator.facts import Command, Facts
 from project_validator.facts.expansion import joined
+from project_validator.facts.paths import directory_of
 from project_validator.facts.roles import role
 from project_validator.facts.testing import test_runner, tested
 from project_validator.facts.tools import Definition, Run, owner
@@ -25,6 +26,10 @@ _TESTS = policy_tables.load("make")["tests"]
 # Script interpreters, and test directories the project map does not mark as tests.
 INTERPRETERS = frozenset(_TESTS["interpreters"])
 TEST_DIRECTORIES = frozenset(_TESTS["directories"])
+# Each program's options that take a value (`bash -o pipefail`): policy/inert_commands.toml's `valued_options`.
+_VALUED: dict[str, frozenset[str]] = {
+    name: frozenset(options) for name, options in policy_tables.load("inert_commands")["valued_options"].items()
+}
 # Interpreter options after which no script follows: a module (`python3 -m pytest`) or a command string.
 _NO_SCRIPT = frozenset({"-m", "-c", "-e"})
 
@@ -43,13 +48,30 @@ def script(command: Command) -> str | None:
         return None
     program = words[0]
     if posixpath.basename(program) not in INTERPRETERS:
-        return posixpath.normpath(joined(command.directory, program)) if "/" in program else None
+        return joined(command.directory, program) if "/" in program else None
+    valued = _VALUED.get(posixpath.basename(program), frozenset())
+    takes_value = False  # pragma: no mutate (only whether it is true counts)
     for word in words[1:]:
         if word in _NO_SCRIPT:
             return None
-        if not word.startswith("-"):
-            return posixpath.normpath(joined(command.directory, word))
+        if takes_value:
+            takes_value = False  # pragma: no mutate (only whether it is true counts)
+        elif word.startswith("-"):
+            takes_value = _wants_value(word, valued)
+        else:
+            return joined(command.directory, word)
     return None
+
+
+def _wants_value(word: str, valued: frozenset[str]) -> bool:
+    """Whether option `word` takes the next word as its value: a long one in `valued` without `=`, or a cluster of
+    short ones (`-eo`) whose valued option ends it (`-Werror` holds its own)."""
+    if word.startswith("--"):
+        return word in valued
+    for index, letter in enumerate(word[1:], start=2):
+        if f"-{letter}" in valued:
+            return index == len(word)
+    return False
 
 
 def test_script(command: Command, facts: Facts) -> str | None:
@@ -76,13 +98,13 @@ def _run_scripts(facts: Facts) -> Iterator[str]:
     tests/ script run from src/)."""
     from project_validator.facts.structure import BuildFile, Unit  # structure reads the profiles, which use this
 
-    units = [unit.directory for unit in facts.of(Unit)] or ["."]
-    builds = {posixpath.dirname(build.origin.path) or ".": build.origin.path for build in facts.of(BuildFile)}
+    units = [unit.directory for unit in facts.of(Unit)]  # with none, `owner` gives "."
+    builds = {directory_of(build.origin.path): build.origin.path for build in facts.of(BuildFile)}
     for command in facts.of(Command):
         if _from_makefile(command) or (path := test_script(command, facts)) is None:
             continue
         yield path
-        tested = owner(command.directory or ".", units)
+        tested = owner(command.directory or ".", units)  # pragma: no mutate (outside the units, `owner` gives ".")
         if owner(path, units) != tested and tested in builds:
             yield builds[tested]
 

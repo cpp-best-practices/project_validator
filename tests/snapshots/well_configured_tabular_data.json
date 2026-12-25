@@ -69,6 +69,19 @@
       "group": "You could also use",
       "subject": "commit message lint",
       "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+    },
+    {
+      "data": {
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
+      },
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -218,7 +231,7 @@
           {
             "answer": "yes",
             "checked_by": [
-              "check-jsonschema"
+              "frictionless"
             ],
             "language": "JSON",
             "parsed": [
@@ -238,9 +251,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -325,7 +336,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: JSON: 1 JSON file parses, and CI checks it with check-jsonschema; YAML: 4 YAML files parse, and CI checks them with check-jsonschema; File formats: 1 CSV file parses",
+      "message": "Data: JSON: 1 JSON file parses, and CI checks it with frictionless; YAML: 4 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema; File formats: 1 CSV file parses",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -451,11 +462,6 @@
       "details": [],
       "message": "not applicable to a project of no recognised language",
       "status": "SKIP"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
-      "status": "PASS"
     },
     "tests-run": {
       "details": [],

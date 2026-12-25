@@ -1,7 +1,7 @@
 # project_validator
 
-[![ci](https://github.com/cpp-best-practices/project_validator/actions/workflows/ci.yml/badge.svg)](https://github.com/cpp-best-practices/project_validator/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/cpp-best-practices/project_validator/graph/badge.svg)](https://codecov.io/gh/cpp-best-practices/project_validator)
+[![ci](https://github.com/found-empty/emptyproof/actions/workflows/ci.yml/badge.svg)](https://github.com/found-empty/emptyproof/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/found-empty/emptyproof/graph/badge.svg)](https://codecov.io/gh/found-empty/emptyproof)
 
 project_validator scores how well a project's engineering practices are actually enforced — tests, analysis,
 formatting, coverage, dependency checks — by reading its build, CI and tool configuration. It is strict and hard to
@@ -27,7 +27,7 @@ pipx install "project_validator[all]"   # with the console report (rich) and the
 
 A checkout runs as `python3 -m project_validator` with Python 3.12+, PyYAML and pathspec
 ([Requirements](docs/usage.md#requirements)). Or [run it in your
-browser](https://cpp-best-practices.github.io/project_validator/app/).
+browser](https://found-empty.github.io/emptyproof/app/).
 
 ## Running
 
@@ -38,17 +38,18 @@ project_validator --explain coverage                 # what a check asks, and wh
 project_validator --min-completeness 60 . || [ $? -eq 1 ] # in CI: pass with failing checks, not below 60%
 ```
 
-Each check passes, warns, fails, errors (something that decides it could not be read) or is skipped (it does not
+Each check passes, warns, fails, is unknown (something that decides it could not be read) or is skipped (it does not
 apply). The score is the share of the applicable quality gates in place. The report lists where points are lost and
-the next steps, most valuable first. Exit codes: `0` all passed, `1` a check failed or errored, `2` usage error, `3`
+the next steps, most valuable first. Exit codes: `0` all passed, `1` a check failed or is unknown, `2` usage error, `3`
 a score floor was missed (whether or not a check also failed).
 
 ## Documentation
 
-Also at [cpp-best-practices.github.io/project_validator](https://cpp-best-practices.github.io/project_validator/).
+Also at [found-empty.github.io/emptyproof](https://found-empty.github.io/emptyproof/).
 
 - Using it: [Usage](docs/usage.md), [Fixing findings](docs/fixing.md), [Checks](docs/checks.md),
-  [the rules](docs/rules.md), [the score](docs/score.md), [the ecosystem pages](docs/ecosystems),
+  [the rules](docs/rules.md), [what the reader settles](docs/reading.md), [the score](docs/score.md),
+  [the ecosystem pages](docs/ecosystems),
   [Project reports](project_reports/README.md).
 - Changing it: [CONTRIBUTING.md](CONTRIBUTING.md), [the architecture](docs/architecture.md),
   [Writing a plugin](docs/plugins.md).

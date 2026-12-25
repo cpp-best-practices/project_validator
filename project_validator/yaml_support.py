@@ -191,6 +191,14 @@ def load(text: str) -> object:
         raise YamlError(NESTED_MESSAGE) from error
 
 
+def loaded(text: str) -> object:
+    """`load`, with the `YamlError` returned instead of raised: for a reader that notes the file and goes on."""
+    try:
+        return load(text)
+    except YamlError as error:
+        return error
+
+
 def load_pairs(text: str) -> object:
     """`load`, but a top-level mapping is an ordered list of (key, value) pairs keeping repeated keys (Cirrus CI's
     `task:`)."""
@@ -280,3 +288,23 @@ def check_documents(text: str) -> None:
         raise YamlError(str(error).replace("\n", " ")) from error
     except RecursionError as error:
         raise YamlError(NESTED_MESSAGE) from error
+
+
+def one_or_many(value: object) -> list[object]:
+    """A YAML value written as a list or as one item: a list as it is, nothing for null, else the one item (#859)."""
+    return value if isinstance(value, list) else [] if value is None else [value]
+
+
+def items(value: object) -> list[object]:
+    """A YAML value that must be a list: the list, or nothing (#859)."""
+    return value if isinstance(value, list) else []
+
+
+def scalar(value: object) -> str:
+    """A YAML scalar as written: `true`, not Python's `True` (#859)."""
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def turned_off(value: str) -> bool:
+    """Whether a setting's text switches it off: empty, `0`, `false`, `no` or `off`, in any case (#859)."""
+    return value.strip().lower() in {"", "0", "false", "no", "off"}

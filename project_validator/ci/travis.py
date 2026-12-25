@@ -16,13 +16,16 @@ from typing import Any
 
 from project_validator import policy_tables
 from project_validator.ci import CiProvider, Load
+from project_validator.ci.merge_timing import NAMED, WORK, for_some_name, requirement, timing
+from project_validator.ci.travis_conditions import holds
 from project_validator.facts import CiJob, Fact, Origin, Unknown
 from project_validator.facts.exit_status import POSIX as POSIX_SHELL
-from project_validator.facts.expansion import advised, script_facts
+from project_validator.facts.expansion import advised, required, script_facts
 from project_validator.facts.shell import ShellSyntaxError, split_words
 from project_validator.platforms import detect_operating_systems
 from project_validator.templates import SHELL, known
 from project_validator.text import pattern
+from project_validator.yaml_support import one_or_many
 
 # Keys whose values each make a matrix job.
 _LANGUAGE_VERSIONS = (
@@ -51,15 +54,11 @@ _NO_DEFAULT_SCRIPT = frozenset({"generic", "minimal", "shell", "bash", "sh"})
 type _Job = dict[str, object]
 
 
-def _values(value: object) -> list[object]:
-    return value if isinstance(value, list) else [] if value is None else [value]
-
-
 def _env_values(value: object) -> tuple[list[object], list[object]]:
     """The global and matrix lines of `env:` (a list is the matrix; a mapping has `global:` and `jobs:`)."""
     if isinstance(value, Mapping):
-        return _values(value.get("global")), _values(value.get("jobs", value.get("matrix")))
-    return [], _values(value)
+        return one_or_many(value.get("global")), one_or_many(value.get("jobs", value.get("matrix")))
+    return [], one_or_many(value)
 
 
 def _assignments(line: object) -> dict[str, str]:
@@ -73,19 +72,17 @@ def _assignments(line: object) -> dict[str, str]:
     return {name: value for name, sign, value in (word.partition("=") for word in words) if sign}
 
 
-def _first(value: object) -> object:
-    values = _values(value)
-    return values[0] if values else None
-
-
 def _root_jobs(root: Mapping[str, object], includes: bool) -> list[_Job]:
     """One job per combination of the root's expansion keys; one if none are set, unless only `jobs.include` builds."""
     _, env = _env_values(root.get("env"))
-    keys = [key for key in _EXPANSION if (env if key == "env" else _values(root.get(key)))]
+    keys = [key for key in _EXPANSION if (env if key == "env" else one_or_many(root.get(key)))]
     if not keys and includes:
         return []
-    choices = [env if key == "env" else _values(root[key]) for key in keys]
-    return [{**root, **dict(zip(keys, combination, strict=True))} for combination in itertools.product(*choices)]
+    choices = [env if key == "env" else one_or_many(root[key]) for key in keys]
+    return [
+        {**root, **dict(zip(keys, combination, strict=True))}  # pragma: no mutate (lengths equal)
+        for combination in itertools.product(*choices)
+    ]
 
 
 def _matches(job: Mapping[str, object], entry: object) -> bool:
@@ -94,7 +91,7 @@ def _matches(job: Mapping[str, object], entry: object) -> bool:
 
 
 def _included(root: Mapping[str, object], entry: Mapping[str, object]) -> _Job:
-    firsts = {key: _first(root.get(key)) for key in _EXPANSION if key != "env" and _values(root.get(key))}
+    firsts = {key: values[0] for key in _EXPANSION if (values := one_or_many(root.get(key)))}
     _, env = _env_values(root.get("env"))
     if env:
         firsts["env"] = env[0]
@@ -106,15 +103,14 @@ def _jobs(root: Mapping[str, object]) -> Iterator[tuple[_Job, tuple[str | int, .
     section = root.get("jobs", root.get("matrix"))
     section = section if isinstance(section, Mapping) else {}
     key = "jobs" if "jobs" in root else "matrix"
-    includes = [entry for entry in _values(section.get("include")) if isinstance(entry, Mapping)]
-    excluded = _values(section.get("exclude"))
-    own = {name: value for name, value in root.items() if name not in ("jobs", "matrix")}
-    for job in _root_jobs(own, bool(includes)):
+    includes = [entry for entry in one_or_many(section.get("include")) if isinstance(entry, Mapping)]
+    excluded = one_or_many(section.get("exclude"))
+    for job in _root_jobs(root, bool(includes)):
         if not any(_matches(job, entry) for entry in excluded):
             yield job, (), frozenset()
-    for index, entry in enumerate(_values(section.get("include"))):
+    for index, entry in enumerate(one_or_many(section.get("include"))):
         if isinstance(entry, Mapping):
-            yield _included(own, entry), (key, "include", index), frozenset(map(str, entry))
+            yield _included(root, entry), (key, "include", index), frozenset(map(str, entry))
 
 
 def _os(job: Mapping[str, object]) -> str:
@@ -144,7 +140,7 @@ def _name(job: Mapping[str, object], matrix: Mapping[str, str]) -> str:
 
 
 def _lines(value: object) -> list[str]:
-    return [line for line in _values(value) if isinstance(line, str)]
+    return [line for line in one_or_many(value) if isinstance(line, str)]
 
 
 def _environment(root: Mapping[str, object], job: _Job) -> dict[str, str]:
@@ -158,7 +154,9 @@ def _environment(root: Mapping[str, object], job: _Job) -> dict[str, str]:
 def _allowed_to_fail(root: Mapping[str, object], job: _Job) -> str:
     section = root.get("jobs", root.get("matrix"))
     allowed = section.get("allow_failures") if isinstance(section, Mapping) else None
-    return "allowed to fail (jobs.allow_failures)" if any(_matches(job, entry) for entry in _values(allowed)) else ""
+    return (
+        "allowed to fail (jobs.allow_failures)" if any(_matches(job, entry) for entry in one_or_many(allowed)) else ""
+    )
 
 
 def _phase_facts(
@@ -186,14 +184,58 @@ def _job_facts(
         name=name,
         os=_os(job),
         matrix=matrix,
-        services=tuple(str(service) for service in _values(job.get("services"))),
+        services=tuple(str(service) for service in one_or_many(job.get("services"))),
         env=env,
     )
     language = str(job.get("language") or "")
     if "script" not in job and language and language not in _NO_DEFAULT_SCRIPT:
         reason = f"it runs the default script of language {language}, which is not read"
         yield Unknown(origin=Origin(path=path, at=at), subject=f"the commands of job {name}", reason=reason)
-    yield from advised(_phase_facts(path, job, at, own, identity, env), _allowed_to_fail(root, job))
+    timed, requires = _timing(root, job)
+    when = _allowed_to_fail(root, job) or timed
+    yield from required(advised(_phase_facts(path, job, at, own, identity, env), when), requires)
+
+
+# The runs of a change, and those after merge (#806): `branches: only:` limits a pull request by the branch it goes
+# into, so a pull request into the default branch (`NAMED`) runs before merge. A push after merge is to a named branch.
+_BEFORE_MERGE = (
+    {"type": "pull_request", "branch": NAMED, "tag": ""},
+    {"type": "push", "branch": WORK, "tag": ""},
+)
+_AFTER_MERGE = (
+    ("push", {"type": "push", "branch": NAMED, "tag": ""}),
+    ("tag", {"type": "push", "branch": "v1", "tag": "v1"}),
+    ("schedule", {"type": "cron", "branch": NAMED, "tag": ""}),
+)
+
+
+def _stage_condition(root: Mapping[str, object], job: _Job) -> object:
+    stage = str(job.get("stage") or "").lower() or "test"
+    for entry in one_or_many(root.get("stages")):
+        found = entry if isinstance(entry, Mapping) else {}
+        if found.get("name") is not None and str(found["name"]).lower() == stage:
+            return found.get("if")
+    return None
+
+
+def _timing(root: Mapping[str, object], job: _Job) -> tuple[str, str]:
+    """When a job runs, by the build's, its stage's and its own `if:` conditions; and what it requires before merge,
+    when that is not known."""
+    conditions = [str(found) for found in (root.get("if"), _stage_condition(root, job), job.get("if")) if found]
+    if not conditions:
+        return "", ""
+
+    def all_hold(run: Mapping[str, str]) -> bool | None:
+        found = [holds(condition, run) for condition in conditions]
+        return False if False in found else None if None in found else True
+
+    written = " and ".join(dict.fromkeys(conditions))
+
+    def runs(run: Mapping[str, str]) -> bool | None:
+        return for_some_name(written, run, all_hold)
+
+    before = [runs(run) for run in _BEFORE_MERGE]
+    return timing(before, ((name, runs(run)) for name, run in _AFTER_MERGE)), requirement(before, written)
 
 
 def travis_facts(path: str, document: object, _load: Load) -> Iterator[Fact]:

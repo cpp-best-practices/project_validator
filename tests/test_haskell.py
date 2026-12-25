@@ -153,6 +153,9 @@ class CabalTests(unittest.TestCase):
         self.assertEqual(_members("packages: ./ lib/ tools/*.cabal\n  extra\n"), ("lib", "tools", "extra"))
         self.assertEqual(_members("resolver: lts-22.0\npackages:\n- .\n- ./servant\n"), ("servant",))
         self.assertEqual(_members("packages: https://example.com/p.tar.gz\n"), ())
+        self.assertEqual(_members("packages:\nlibrary\n"), ())
+        self.assertEqual(_members("packages:\n- ''\n- ./\n- lib/\n"), ("lib",))
+        self.assertEqual(_members("packages: lib\nflags:\n  - a\n"), ())
         self.assertEqual(_members("name: app\n"), ())
         self.assertEqual(_members("resolver: x\npackages:\n- [\n"), ())
 
@@ -209,7 +212,7 @@ class HaskellTests(unittest.TestCase):
                 "missing GHC warning flags: -Wredundant-constraints",
                 "found -Wall -Wcompat -Widentities",
                 "enable -Wredundant-constraints",
-                held="rest",
+                cause="core-only",
             ),
         )
         everything = self._cabal(compiler_warnings, {"app.cabal": "library\n  ghc-options: -Weverything\n"})
@@ -255,6 +258,7 @@ class HaskellTests(unittest.TestCase):
                     Result.failed(
                         "branch coverage is reported with HPC, but no threshold fails CI when it falls",
                         "fail CI when branch coverage falls below a threshold (a Codecov status target)",
+                        cause="report-only",
                     ),
                 )
         self.assertEqual(self._run(coverage, ci("cabal test")).status, Status.FAIL)

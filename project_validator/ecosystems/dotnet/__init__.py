@@ -21,6 +21,7 @@ from project_validator.facts.axes import versions_axis
 from project_validator.facts.dependencies import PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.licenses import declared_license_reader
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
+from project_validator.facts.paths import directory_of
 from project_validator.facts.scopes import Reached, joined, reached_below
 from project_validator.facts.tools import BY_SETTINGS, Claim, Definition, Run, unless_off
 
@@ -60,9 +61,13 @@ MSBUILD = BuildSystem(
 RUNS_BUILD = re.compile(r"\bdotnet\s+(?:build|test|publish|pack|run|restore)\b")
 
 
+# The option that sets MSBuild properties: `-p:`, `/p:`, `-property:`, `--property:`.
+MSBUILD_PROPERTY_OPTION = r"(?:--|[-/])p(?:roperty)?:"
+
+
 def msbuild_property(name: str, values: str) -> str:
     """An MSBuild property set to one of `values`, in a project file or on the command line."""
-    return rf"<{name}>\s*(?:{values})\s*</{name}>|[-/]p(?:roperty)?:{name}=(?:{values})\b"
+    return rf"<{name}>\s*(?:{values})\s*</{name}>|{MSBUILD_PROPERTY_OPTION}{name}=(?:{values})\b"
 
 
 # The commands that build a project, and so run the analyzers its packages add.
@@ -166,8 +171,9 @@ def cancelled_by(requirement: str) -> Callable[[Setting, Facts], str]:
     return why
 
 
-# Files whose settings apply to every project below their folder (upstream #477).
-_ABOVE = frozenset({"Directory.Build.props", ".editorconfig", ".globalconfig"})
+# Files whose settings apply to every project below their folder (upstream #477): MSBuild's shared settings (#910)
+# and the analyzer configuration files.
+_ABOVE = frozenset({*SHARED_SETTINGS, ".editorconfig", ".globalconfig"})
 
 
 def _covers(path: str, project: str) -> bool:
@@ -182,7 +188,7 @@ def projects_reached(path: str, facts: Facts) -> Reached:
     """A project file's settings reach that project; Directory.Build.props (and the other files MSBuild reads above
     every project) the projects below it."""
     if PurePosixPath(path).name in SHARED_SETTINGS:
-        return reached_below("MSBuild", facts, str(PurePosixPath(path).parent), below=True)
+        return reached_below("MSBuild", facts, directory_of(path), below=True)
     return Reached("MSBuild", frozenset({path}))
 
 

@@ -149,6 +149,19 @@
       "group": "You could also use",
       "subject": "commit message lint",
       "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+    },
+    {
+      "data": {
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
+      },
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -232,7 +245,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "Ruby",
+            "tracked": 21,
             "unit": "."
           }
         ]
@@ -341,7 +356,9 @@
               "gated": [
                 "SimpleCov"
               ],
-              "gates": {},
+              "gates": {
+                "SimpleCov": "SimpleCov minimum_coverage branch: 80, with enable_coverage :branch"
+              },
               "known": [
                 "SimpleCov enable_coverage :branch"
               ],
@@ -359,7 +376,9 @@
               "gated": [
                 "SimpleCov"
               ],
-              "gates": {},
+              "gates": {
+                "SimpleCov": "SimpleCov minimum_coverage 90"
+              },
               "known": [
                 "SimpleCov"
               ],
@@ -1191,9 +1210,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1283,7 +1300,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "8 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "8 YAML files parse, and CI reads them with GitHub Actions, RuboCop, check-jsonschema, mutant",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1416,11 +1433,6 @@
     "static-analysis": {
       "details": [],
       "message": "RuboCop (.rubocop.yml) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

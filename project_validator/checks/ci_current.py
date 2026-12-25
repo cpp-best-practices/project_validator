@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import replace
 
 from project_validator.ci.defunct import Defunct
@@ -24,7 +24,6 @@ HISTORY_NOTE = (
 @repository_check(
     name="ci-current",
     description="Every CI configuration is in use, none left from a CI the project moved away from",
-    ci_only=True,
 )
 def ci_current(context: Context) -> Result:
     found = context.ci_currency
@@ -33,18 +32,26 @@ def ci_current(context: Context) -> Result:
     note = (HISTORY_NOTE,) if found.undated else ()
     reasons = tuple(reason for defunct in found.defunct for reason in (*defunct.certain, *defunct.history))
     if certain := [defunct for defunct in found.defunct if defunct.certain]:
-        return Result.failed("; ".join(_said(certain)), *reasons, *_hints(certain), *note)
+        failed = Result.failed("; ".join(_said(certain)), *reasons, *_hints(certain), *note)
+        return replace(failed, floor=_in_use(context, certain))
     unsettled = tuple(found.reason for found in found.unsettled)
     if unsettled and not context.options.allow_unknown:
         names = [found.provider for found in context.ci_currency.unsettled]
         providers = f"{both(names)} {'run' if len(names) > 1 else 'runs'}"
-        # Judged as live everywhere else; only this check errs, and the ledger books it on its own (rule 16).
+        # Judged as live everywhere else; only this check errs, and the ledger books it on its own (docs/rules.md
+        # section 6).
         found_unknown = unknown(f"whether {providers}", (), *unsettled, because="nothing in the repository shows it")
-        return replace(found_unknown, held="unproven")
+        return replace(found_unknown, causes=("unproven",))
     note = (*unsettled, *note)
     if found.defunct:
-        return _left_behind(found.defunct, reasons)
+        return replace(_left_behind(found.defunct, reasons), floor=_in_use(context, found.defunct))
     return Result.passed("no CI configuration is known to be defunct", *note)
+
+
+def _in_use(context: Context, defunct: Collection[Defunct]) -> float:
+    """The share of the CI configurations (and services shown by a badge) that are not `defunct`: it fills (#933)."""
+    every = {found.provider for found in context.ci_currency.defunct} | {ci.provider.name for ci in context.ci_files}
+    return (len(every) - len(defunct)) / len(every)
 
 
 def _left_behind(defunct: Iterable[Defunct], reasons: tuple[str, ...]) -> Result:
@@ -53,7 +60,7 @@ def _left_behind(defunct: Iterable[Defunct], reasons: tuple[str, ...]) -> Result
     names = [found.provider for found in defunct]
     one = len(names) == 1
     message = f"{both(names)} {'is' if one else 'are'} not shown to run here, so {'it' if one else 'they'} can"
-    return Result.warned(f"{message} break unnoticed", *reasons, REMOVE_HINT)
+    return Result.warned(f"{message} break unnoticed", *reasons, REMOVE_HINT, cause="found")
 
 
 def _said(certain: list[Defunct]) -> Iterator[str]:

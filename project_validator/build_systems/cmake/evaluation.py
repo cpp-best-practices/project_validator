@@ -37,6 +37,7 @@ from project_validator.build_systems.cmake.values import (
     MOST_VALUES,
     Item,
     Value,
+    by_argument,
     elements,
     expanded,
     reference,
@@ -53,6 +54,7 @@ from project_validator.facts.conditions import (
     requiring,
     step,
 )
+from project_validator.facts.paths import directory_of, outermost_first
 from project_validator.limits import CMAKE_NESTING
 from project_validator.parsing import Problem
 
@@ -164,6 +166,13 @@ class _TooMuch(Exception):
     pass
 
 
+def first_searched(words: list[str]) -> str | None:
+    """The first name `find_program(VAR name...)` or `find_program(VAR NAMES name... ...)` searches for, if any."""
+    if "NAMES" in words:
+        words = words[words.index("NAMES") :]
+    return words[1] if len(words) > 1 else None
+
+
 @dataclass(slots=True)
 class Evaluation:
     """The evaluation of a project's CMake files (`read` returns a file's text), for an observer."""
@@ -177,7 +186,8 @@ class Evaluation:
     descriptions: dict[str, str] = field(default_factory=dict)
     reached: set[str] = field(default_factory=set)
     problems: dict[str, Problem] = field(default_factory=dict)
-    # Files read only in part: the first command whose conditions grew too complex.
+    # Files read only in part: the first command whose conditions grew too complex, or where a limit stopped the
+    # evaluation (#852).
     notes: dict[str, Problem] = field(default_factory=dict)
     # The command being evaluated, to locate an over-complex condition (see `conditions.bounded`).
     at: tuple[str, int] = (LISTS_FILE, 0)
@@ -198,41 +208,47 @@ class Evaluation:
 
     def evaluate(self) -> None:
         """Every top-level CMakeLists.txt, then the files, functions and macros none of them reaches."""
-        try:
-            with bounded(self._where):
-                self._evaluate_all()
-        except _TooMuch:
-            self.problems["CMakeLists.txt"] = Problem(f"evaluation stopped after {MOST_COMMANDS} commands")
-        except RecursionError:
-            self.problems["CMakeLists.txt"] = Problem("nested too deeply to read")
+        self._bounded(self._evaluate_all)
 
     def script(self, path: str, defines: Mapping[str, str]) -> None:
         """Run `path` as `cmake -D name=value... -P path` does."""
-        directory = posixpath.dirname(path) or "."
+        directory = directory_of(path)
         scope = _root_scope(directory, path)
         for name, value in defines.items():
             scope.variables[name] = (Item(value),)
-        frame = Frame(scope=scope, condition=ALWAYS, directory=directory, path=path)
+        frame = Frame(
+            scope=scope,
+            condition=ALWAYS,
+            directory=directory,
+            path=path,  # pragma: no mutate (`_file` sets the path)
+        )
+        self._bounded(partial(self._file, path, frame))
+
+    def _bounded(self, evaluate: Callable[[], None]) -> None:
+        """Run `evaluate`, noting where a limit (the commands evaluated, Python's nesting) stops it: the files are read
+        in part (#852)."""
         try:
             with bounded(self._where):
-                self._file(path, frame)
+                evaluate()
         except _TooMuch:
-            self.problems[path] = Problem(f"evaluation stopped after {MOST_COMMANDS} commands")
+            self.notes.setdefault(self.at[0], Problem(f"evaluation stopped after {MOST_COMMANDS} commands"))
+        except RecursionError:
+            self.notes.setdefault(self.at[0], Problem("nested too deeply to read"))
 
     def _evaluate_all(self) -> None:
-        lists = sorted((path for path in self.files if PurePosixPath(path).name == LISTS_FILE), key=_depth)
+        lists = sorted((path for path in self.files if PurePosixPath(path).name == LISTS_FILE), key=outermost_first)
         for path in lists:
             if path not in self.reached:
-                self._directory(path, Scope(), ALWAYS, top=True)
+                self._directory(path, None, ALWAYS)
         for path in sorted(self.files - self.reached):
-            self._directory(path, Scope(), requiring(f"{path} is included"), top=True)
+            self._directory(path, None, requiring(f"{path} is included"))
         while uncalled := [definition for definition in self.functions.values() if not definition.calls]:
             for definition in uncalled:
                 self._uncalled(definition)
 
     def _uncalled(self, definition: Definition) -> None:
-        definition.calls = 1
-        directory = posixpath.dirname(definition.path) or "."
+        definition.calls = 1  # pragma: no mutate (any count marks it called)
+        directory = directory_of(definition.path)
         frame = Frame(
             scope=_root_scope(directory, definition.path),
             condition=both(definition.when, requiring(f"{definition.name}() is called")),
@@ -242,21 +258,24 @@ class Evaluation:
         self.run(definition.body, frame)
         self.observer.finished(frame)
 
-    def _directory(self, path: str, scope: Scope, when: Condition, *, top: bool = False) -> None:
-        """Evaluate a CMakeLists.txt (or a lone CMake file) in `scope`, a new one for its directory."""
-        directory = posixpath.dirname(path) or "."
-        if top:
+    def _directory(self, path: str, scope: Scope | None, when: Condition) -> None:
+        """Evaluate a CMakeLists.txt (or a lone CMake file) in `scope`, a new one for its directory; with None, a
+        top-level one, in a root scope of its own."""
+        directory = directory_of(path)
+        if scope is None:
             scope = _root_scope(directory, path)
-        _set_directory(scope, directory, path)
+        else:
+            _set_directory(scope, directory, path)
         frame = Frame(scope=scope, condition=when, directory=directory, path=path)
         self._file(path, frame)
         self.observer.finished(frame)
 
     def _file(self, path: str, frame: Frame) -> None:
+        """Evaluate the file at `path` in `frame`, which is already its own (`frame.path`)."""
         self.reached.add(path)
         nodes = self.parsed(path)
         if nodes is not None:
-            self.run(nodes, replace(frame, path=path, stack=(*frame.stack, path)))
+            self.run(nodes, replace(frame, stack=(*frame.stack, path)))
 
     def _where(self) -> str:
         return "{}:{}".format(*self.at)
@@ -388,7 +407,7 @@ class Evaluation:
     def _call(self, definition: Definition, words: list[Value], frame: Frame, invocation: Invocation) -> None:
         arguments = tuple(word.text for word in words)
         if not CMAKE_NESTING.allows(len(frame.stack)):
-            self.problems.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
+            self.notes.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
         if arguments in definition.seen or definition.name in frame.stack or not CMAKE_NESTING.allows(len(frame.stack)):
             definition.calls = max(definition.calls, 1)
             return
@@ -477,10 +496,9 @@ class Evaluation:
 
     def find_program(self, frame: Frame, words: list[Value], invocation: Invocation) -> None:
         """The program found is taken to be the first name searched for."""
-        names = [word.text for word in words[1:]]
-        names = names[names.index("NAMES") + 1 :] if "NAMES" in names else names
-        if words and names and frame.scope.get(words[0].text) is None:
-            frame.scope.assign(words[0].text, (Item(names[0], ALWAYS, frame.origin(invocation)),), frame.condition)
+        found = first_searched([word.text for word in words])
+        if found is not None and frame.scope.get(words[0].text) is None:
+            frame.scope.assign(words[0].text, (Item(found, ALWAYS, frame.origin(invocation)),), frame.condition)
 
     def check(self, _frame: Frame, words: list[Value], invocation: Invocation) -> None:
         """A compiler check's result is described by what it checks."""
@@ -500,17 +518,22 @@ class Evaluation:
             _parse_arguments(frame.scope, texts[:4], words[4:])
 
     def include(self, frame: Frame, words: list[Value], invocation: Invocation) -> None:
-        if not words or (path := self._module(frame, words[0].text)) is None or path in frame.stack:
+        """Each file the first argument names, in the builds it names it in."""
+        for value in by_argument(words)[0] if words else ():
+            self._included(frame, value, invocation)
+
+    def _included(self, frame: Frame, value: Value, invocation: Invocation) -> None:
+        if (path := self._module(frame, value.text)) is None or path in frame.stack:
             return
         if not CMAKE_NESTING.allows(len(frame.stack)):
-            self.problems.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
+            self.notes.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
             return
         if path in self.reached and self._guarded(path):
             return
-        directory = posixpath.dirname(path) or "."
+        directory = directory_of(path)
         saved = {name: frame.scope.get(name) for name in ("CMAKE_CURRENT_LIST_DIR", "CMAKE_CURRENT_LIST_FILE")}
         _set_list_file(frame.scope, directory, path)
-        self._file(path, replace(frame, condition=both(frame.condition, words[0].when)))
+        self._file(path, replace(frame, condition=both(frame.condition, value.when), path=path))
         frame.scope.variables.update(saved)
 
     def _guarded(self, path: str) -> bool:
@@ -531,11 +554,12 @@ class Evaluation:
         if not words:
             return
         if not CMAKE_NESTING.allows(len(frame.stack)):
-            self.problems.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
+            self.notes.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
             return
-        path = _within(self.files, frame.directory, f"{words[0].text}/{LISTS_FILE}")
-        if path is not None and path not in frame.stack:
-            self._directory(path, Scope(frame.scope), both(frame.condition, words[0].when))
+        for value in by_argument(words)[0]:  # each folder the first argument names, in the builds it names it in
+            path = _within(self.files, frame.directory, f"{value.text}/{LISTS_FILE}")
+            if path is not None and path not in frame.stack:
+                self._directory(path, Scope(frame.scope), both(frame.condition, value.when))
 
     def project(self, frame: Frame, words: list[Value], invocation: Invocation) -> None:
         if not words:
@@ -577,10 +601,6 @@ def _appended(name: str, arguments: tuple[Argument, ...]) -> tuple[Argument, ...
         return None
     rest = arguments[0].text[len(own) :]
     return (*([Argument(rest, arguments[0].kind)] if rest else []), *arguments[1:])
-
-
-def _depth(path: str) -> tuple[int, str]:
-    return path.count("/"), path
 
 
 def _within(files: frozenset[str], directory: str, path: str) -> str | None:
@@ -696,4 +716,4 @@ def _parse_arguments(scope: Scope, keywords: list[str], words: list[Value]) -> N
     scope.variables[f"{prefix}_UNPARSED_ARGUMENTS"] = tuple(unparsed) or None
 
 
-__all__ = ["Definition", "Evaluation", "Frame", "Observer", "Scope"]
+__all__ = ["Definition", "Evaluation", "Frame", "Observer", "Scope", "first_searched"]

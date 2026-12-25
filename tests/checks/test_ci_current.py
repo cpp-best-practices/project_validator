@@ -4,6 +4,7 @@ import os
 import shutil
 import unittest
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -98,10 +99,14 @@ class CiCurrentTests(unittest.TestCase):
             result = ci_current.run(make_context(root))
         self.assertEqual(
             result,
-            Result.warned(
-                "Travis CI is not shown to run here, so it can break unnoticed",
-                ".travis.yml: last modified 2018-10-20 (its file date), 7 years before GitHub Actions (2026-04-14)",
-                REMOVE_HINT,
+            replace(
+                Result.warned(
+                    "Travis CI is not shown to run here, so it can break unnoticed",
+                    ".travis.yml: last modified 2018-10-20 (its file date), 7 years before GitHub Actions (2026-04-14)",
+                    REMOVE_HINT,
+                    cause="found",
+                ),
+                floor=0.5,
             ),
         )
 
@@ -112,8 +117,8 @@ class CiCurrentTests(unittest.TestCase):
             _date(root / ".github/workflows/ci.yml", "2026-04-14T17:49:00Z")
             result = ci_current.run(make_context(root))
         self.assertEqual(
-            (result.status, result.message),
-            (Status.WARN, "GitLab CI and Travis CI are not shown to run here, so they can break unnoticed"),
+            (result.status, result.message, result.floor),
+            (Status.WARN, "GitLab CI and Travis CI are not shown to run here, so they can break unnoticed", 1 / 3),
         )
 
     def test_file_dates_within_a_day_of_each_other_are_a_fresh_checkout_and_tell_nothing(self) -> None:
@@ -127,15 +132,18 @@ class CiCurrentTests(unittest.TestCase):
         """travis-ci.org shut down in June 2021: a README still showing its badge means Travis CI has not run since."""
         self.assertEqual(
             _run({**WORKFLOW, **TRAVIS, "README.md": f"# app\n{ORG_BADGE}"}),
-            Result.failed(
-                "1 CI configuration is defunct: Travis CI",
-                ".travis.yml: README.md's Travis CI badge is of travis-ci.org, which shut down in June 2021",
-                REMOVE_HINT,
-                HISTORY_NOTE,
+            replace(
+                Result.failed(
+                    "1 CI configuration is defunct: Travis CI",
+                    ".travis.yml: README.md's Travis CI badge is of travis-ci.org, which shut down in June 2021",
+                    REMOVE_HINT,
+                    HISTORY_NOTE,
+                ),
+                floor=0.5,  # 1 of its 2 configurations is in use (#933)
             ),
         )
 
-    def test_the_readme_judged_is_the_one_status_badges_reads(self) -> None:
+    def test_the_readme_judged_is_the_one_the_badges_row_reads(self) -> None:
         """Only the root README counts, not a docs page with an old badge; the reason is given once."""
         files = {**WORKFLOW, **TRAVIS, "README.md": f"# app\n{COM_BADGE}", "docs/README.md": f"# docs\n{ORG_BADGE}"}
         self.assertEqual(_run(files), Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE))
@@ -163,18 +171,21 @@ class ShutDownServiceTests(unittest.TestCase):
     def test_a_configuration_file_of_one_is_defunct(self) -> None:
         self.assertEqual(
             _run({**WORKFLOW, **LGTM}),
-            Result.failed("1 CI configuration is defunct: LGTM.com", LGTM_FILE, REMOVE_HINT),
+            replace(Result.failed("1 CI configuration is defunct: LGTM.com", LGTM_FILE, REMOVE_HINT), floor=0.5),
         )
 
     def test_its_other_file_name_and_its_badge_are_named(self) -> None:
         files = {**WORKFLOW, "lgtm.yml": LGTM[".lgtm.yml"], "README.md": f"# app\n{LGTM_BADGE}"}
         self.assertEqual(
             _run(files),
-            Result.failed(
-                "1 CI configuration is defunct: LGTM.com",
-                "lgtm.yml: LGTM.com shut down in December 2022",
-                LGTM_SHOWN,
-                REMOVE_HINT,
+            replace(
+                Result.failed(
+                    "1 CI configuration is defunct: LGTM.com",
+                    "lgtm.yml: LGTM.com shut down in December 2022",
+                    LGTM_SHOWN,
+                    REMOVE_HINT,
+                ),
+                floor=0.5,
             ),
         )
 
@@ -183,7 +194,12 @@ class ShutDownServiceTests(unittest.TestCase):
             with self.subTest(badge=badge):
                 self.assertEqual(
                     _run({**WORKFLOW, "README.md": f"# app\n{badge}"}),
-                    Result.failed("1 README badge is of a service that shut down: LGTM.com", LGTM_SHOWN, BADGE_HINT),
+                    replace(
+                        Result.failed(
+                            "1 README badge is of a service that shut down: LGTM.com", LGTM_SHOWN, BADGE_HINT
+                        ),
+                        floor=0.5,  # the badge's service beside the one configuration in use
+                    ),
                 )
 
     def test_it_fails_without_any_ci_too(self) -> None:
@@ -195,11 +211,14 @@ class ShutDownServiceTests(unittest.TestCase):
         result = _run({**WORKFLOW, **TRAVIS, "README.md": f"# app\n{ORG_BADGE}{COM_BADGE}"})
         self.assertEqual(
             result,
-            Result.failed(
-                "1 README badge is of a service that shut down: travis-ci.org",
-                "README.md: a badge of travis-ci.org, which shut down in June 2021",
-                BADGE_HINT,
-                HISTORY_NOTE,
+            replace(
+                Result.failed(
+                    "1 README badge is of a service that shut down: travis-ci.org",
+                    "README.md: a badge of travis-ci.org, which shut down in June 2021",
+                    BADGE_HINT,
+                    HISTORY_NOTE,
+                ),
+                floor=2 / 3,
             ),
         )
 
@@ -209,14 +228,18 @@ class ShutDownServiceTests(unittest.TestCase):
 
     def test_a_defunct_configuration_and_a_dead_badge_are_both_said(self) -> None:
         result = _run({**WORKFLOW, **LGTM, "README.md": f"# app\n{ORG_BADGE}"})
+        said = "1 CI configuration is defunct: LGTM.com; 1 README badge is of a service that shut down: travis-ci.org"
         self.assertEqual(
             result,
-            Result.failed(
-                "1 CI configuration is defunct: LGTM.com; 1 README badge is of a service that shut down: travis-ci.org",
-                LGTM_FILE,
-                "README.md: a badge of travis-ci.org, which shut down in June 2021",
-                REMOVE_HINT,
-                BADGE_HINT,
+            replace(
+                Result.failed(
+                    said,
+                    LGTM_FILE,
+                    "README.md: a badge of travis-ci.org, which shut down in June 2021",
+                    REMOVE_HINT,
+                    BADGE_HINT,
+                ),
+                floor=1 / 3,
             ),
         )
 
@@ -266,10 +289,14 @@ class HistoryTests(unittest.TestCase):
         )
         self.assertEqual(
             result,
-            Result.warned(
-                "Travis CI is not shown to run here, so it can break unnoticed",
-                ".travis.yml: last changed 2018-10-20, 7 years before GitHub Actions (2026-04-14)",
-                REMOVE_HINT,
+            replace(
+                Result.warned(
+                    "Travis CI is not shown to run here, so it can break unnoticed",
+                    ".travis.yml: last changed 2018-10-20, 7 years before GitHub Actions (2026-04-14)",
+                    REMOVE_HINT,
+                    cause="found",
+                ),
+                floor=0.5,
             ),
         )
 
@@ -302,11 +329,14 @@ class HistoryTests(unittest.TestCase):
         )
         self.assertEqual(
             result,
-            Result.failed(
-                "1 CI configuration is defunct: Travis CI",
-                ".travis.yml: README.md's Travis CI badge is of travis-ci.org, which shut down in June 2021",
-                ".travis.yml: last changed 2018-10-20, 7 years before GitHub Actions (2026-04-14)",
-                REMOVE_HINT,
+            replace(
+                Result.failed(
+                    "1 CI configuration is defunct: Travis CI",
+                    ".travis.yml: README.md's Travis CI badge is of travis-ci.org, which shut down in June 2021",
+                    ".travis.yml: last changed 2018-10-20, 7 years before GitHub Actions (2026-04-14)",
+                    REMOVE_HINT,
+                ),
+                floor=0.5,
             ),
         )
 
@@ -338,7 +368,7 @@ class LeftOutTests(unittest.TestCase):
         files = {**readable, **TRAVIS, "README.md": f"# app\n{ORG_BADGE}", "main.cpp": "int main() {}\n"}
         with temp_project(files) as root:
             result = static_analysis.run(make_context(root))
-        self.assertNotEqual(result.status, Status.ERROR)
+        self.assertNotEqual(result.status, Status.UNKNOWN)
         self.assertFalse([detail for detail in result.details if ".travis.yml" in detail])
 
     @unittest.skipUnless(shutil.which("git"), "git is not installed")
@@ -411,7 +441,10 @@ class RetiredImageTests(unittest.TestCase):
     def test_a_dist_travis_has_discontinued_is_defunct(self) -> None:
         self.assertEqual(
             _run({**WORKFLOW, ".travis.yml": CXXOPTS_TRAVIS}),
-            Result.failed("1 CI configuration is defunct: Travis CI", DIST_REASON, REMOVE_HINT, HISTORY_NOTE),
+            replace(
+                Result.failed("1 CI configuration is defunct: Travis CI", DIST_REASON, REMOVE_HINT, HISTORY_NOTE),
+                floor=0.5,
+            ),
         )
 
     def test_a_dist_of_one_included_job_is_enough(self) -> None:
@@ -423,7 +456,10 @@ class RetiredImageTests(unittest.TestCase):
     def test_macos_jobs_no_longer_run(self) -> None:
         self.assertEqual(
             _run({**WORKFLOW, ".travis.yml": WOO_TRAVIS}),
-            Result.failed("1 CI configuration is defunct: Travis CI", OSX_REASON, REMOVE_HINT, HISTORY_NOTE),
+            replace(
+                Result.failed("1 CI configuration is defunct: Travis CI", OSX_REASON, REMOVE_HINT, HISTORY_NOTE),
+                floor=0.5,
+            ),
         )
 
     def test_an_osx_image_is_a_macos_job(self) -> None:
@@ -443,7 +479,7 @@ class RetiredImageTests(unittest.TestCase):
 
     def test_a_current_dist_is_no_evidence_either_way(self) -> None:
         travis = "language: cpp\ndist: jammy\nscript: make\n"
-        self.assertEqual(_run({**WORKFLOW, ".travis.yml": travis}).status, Status.ERROR)
+        self.assertEqual(_run({**WORKFLOW, ".travis.yml": travis}).status, Status.UNKNOWN)
 
 
 class UnsettledTests(unittest.TestCase):
@@ -451,22 +487,22 @@ class UnsettledTests(unittest.TestCase):
 
     def test_a_travis_configuration_nothing_settles_is_unknown(self) -> None:
         result = _run({**WORKFLOW, **TRAVIS})
-        self.assertEqual(result.status, Status.ERROR)
+        self.assertEqual(result.status, Status.UNKNOWN)
         self.assertEqual(result.message, "whether Travis CI runs is unknown: nothing in the repository shows it")
         self.assertIn(UNSETTLED, result.details)
         self.assertEqual(result.details[-1], "pass --allow-unknown to judge only what could be read")
 
     def test_a_lone_travis_configuration_is_unknown_too(self) -> None:
-        self.assertEqual(_run(TRAVIS).status, Status.ERROR)
+        self.assertEqual(_run(TRAVIS).status, Status.UNKNOWN)
 
     def test_history_settles_it_only_beside_another_configuration_s(self) -> None:
         """A file is kept current beside another's when both have a history: one committed alone shows nothing."""
         when = "2024-05-01T12:00:00Z"
         alone = _run_with_history({**WORKFLOW, **TRAVIS}, [([".travis.yml"], when)])
-        self.assertEqual(alone.status, Status.ERROR)
+        self.assertEqual(alone.status, Status.UNKNOWN)
         self.assertIn(UNSETTLED, alone.details)
         others = _run_with_history({**WORKFLOW, **GITLAB, **TRAVIS}, [([".github", ".gitlab-ci.yml"], when)])
-        self.assertEqual(others.status, Status.ERROR)
+        self.assertEqual(others.status, Status.UNKNOWN)
         self.assertIn(UNSETTLED, others.details)
         beside = _run_with_history({**WORKFLOW, **TRAVIS}, [([".github", ".travis.yml"], when)])
         self.assertEqual(beside, Result.passed("no CI configuration is known to be defunct"))
@@ -482,7 +518,7 @@ class UnsettledTests(unittest.TestCase):
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct"))
 
     def test_the_ledger_books_it_on_its_own(self) -> None:
-        self.assertEqual(_run({**WORKFLOW, **TRAVIS}).held, "unproven")
+        self.assertEqual(_run({**WORKFLOW, **TRAVIS}).causes, ("unproven",))
 
 
 class EvidenceTests(unittest.TestCase):
@@ -491,7 +527,7 @@ class EvidenceTests(unittest.TestCase):
 
     def test_a_ci_needing_setup_with_no_badge_or_history_errs(self) -> None:
         result = _run({**WORKFLOW, **APPVEYOR})
-        self.assertEqual(result.status, Status.ERROR)
+        self.assertEqual(result.status, Status.UNKNOWN)
         self.assertEqual(result.message, "whether AppVeyor runs is unknown: nothing in the repository shows it")
         self.assertIn(
             "appveyor.yml: no README badge or history shows that AppVeyor runs it: AppVeyor builds a repository only "
@@ -513,18 +549,18 @@ class EvidenceTests(unittest.TestCase):
             with self.subTest(link=link):
                 result = _run({**WORKFLOW, **rtd, "README.md": f"# app\nDocs: {link}\n"})
                 self.assertEqual(result.status, Status.PASS)
-        self.assertEqual(_run({**WORKFLOW, **rtd, "README.md": "# app\n"}).status, Status.ERROR)
+        self.assertEqual(_run({**WORKFLOW, **rtd, "README.md": "# app\n"}).status, Status.UNKNOWN)
 
     def test_a_jenkinsfile_needs_evidence_too(self) -> None:
         result = _run({**WORKFLOW, "Jenkinsfile": "pipeline { stages { stage('t') { steps { sh 'make' } } } }\n"})
-        self.assertEqual(result.status, Status.ERROR)
+        self.assertEqual(result.status, Status.UNKNOWN)
         self.assertIn("Jenkins", result.message)
 
     def test_kokoro_needs_evidence_too(self) -> None:
         """grpc-go: Kokoro jobs are `.cfg` files naming a script, anywhere; Google sets the jobs up on its side."""
         job = {"test/kokoro/xds.cfg": 'build_file: "grpc-go/test/kokoro/xds.sh"\ntimeout_mins: 360\n'}
         result = _run({**WORKFLOW, **job})
-        self.assertEqual(result.status, Status.ERROR)
+        self.assertEqual(result.status, Status.UNKNOWN)
         self.assertIn("Kokoro", result.message)
 
     def test_a_kokoro_job_runs_the_script_it_names(self) -> None:
@@ -543,7 +579,7 @@ class EvidenceTests(unittest.TestCase):
         """Its `ci:` section is configuration, like `.travis.yml`; only a badge or history shows the app runs it."""
         hooks = {".pre-commit-config.yaml": "ci:\n  autofix_prs: false\nrepos: []\n"}
         result = _run({**WORKFLOW, **hooks})
-        self.assertEqual(result.status, Status.ERROR)
+        self.assertEqual(result.status, Status.UNKNOWN)
         self.assertIn("pre-commit.ci", result.message)
         badge = "[![pre-commit.ci](https://results.pre-commit.ci/badge/github/o/r/main.svg)](https://results.pre-commit.ci)\n"
         self.assertEqual(_run({**WORKFLOW, **hooks, "README.md": f"# app\n{badge}"}).status, Status.PASS)
@@ -572,7 +608,7 @@ class DecentCiTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 result = _run({**WORKFLOW, path: self.CONFIGURATION})
-                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(result.status, Status.UNKNOWN)
                 self.assertEqual(
                     result.message, "whether decent_ci runs is unknown: nothing in the repository shows it"
                 )
@@ -606,10 +642,14 @@ class DecentCiTests(unittest.TestCase):
         )
         self.assertEqual(
             result,
-            Result.warned(
-                "decent_ci is not shown to run here, so it can break unnoticed",
-                ".decent_ci-Linux.yaml: last changed 2016-03-05, 10 years before GitHub Actions (2026-04-14)",
-                REMOVE_HINT,
+            replace(
+                Result.warned(
+                    "decent_ci is not shown to run here, so it can break unnoticed",
+                    ".decent_ci-Linux.yaml: last changed 2016-03-05, 10 years before GitHub Actions (2026-04-14)",
+                    REMOVE_HINT,
+                    cause="found",
+                ),
+                floor=0.5,
             ),
         )
 

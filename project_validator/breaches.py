@@ -7,14 +7,16 @@ runs the tool it silences (or one obeying its syntax); a compiler's wherever the
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass
 from functools import cache
 
 from project_validator import policy_tables
-from project_validator.core import FILLS, Result, Status
+from project_validator.core import Result, Status, lost, relined
 from project_validator.facts import Facts
-from project_validator.facts.suppressions import Suppression, Suppressions, known_markers
+from project_validator.facts.structure import SourceFile
+from project_validator.facts.suppressions import FILE, Disabled, Suppression, Suppressions, known_markers
+from project_validator.facts.tools import known_tools
 from project_validator.questions.reach import product_files
 from project_validator.test_idioms import TestCode
 
@@ -69,11 +71,96 @@ def _enforced(facts: Facts, suppressions: Suppressions) -> bool:
     )
 
 
+def allowed(suppressions: Suppressions, facts: Facts) -> Iterator[Suppression]:
+    """The allowed exceptions among `suppressions`: they weaken their tool's strength, where one that breaches loses
+    its file's lines instead (#932)."""
+    enforced = _enforced(facts, suppressions)
+    return (found for found in suppressions.found if enforced or not _breach(found, found.tool or suppressions.tool))
+
+
+def _unreasoned(disabled: Disabled) -> bool:
+    """Whether a rule configuration switches off is a suppression that breaches its tool's check where it covers
+    product code: off for some paths, with no reason beside it (docs/rules.md section 7). Every rule off for them
+    puts them out of reach instead (`Disabled.excludes`)."""
+    return (
+        disabled.scope == FILE
+        and not disabled.excludes
+        and not disabled.justified
+        and disabled.tool in _policy().checks
+    )
+
+
+def costs_lines(disabled: Disabled, facts: Facts) -> bool:
+    """Whether `disabled` costs product files' lines rather than its tool's strength: it breaches its check there
+    (#932), or puts them out of the tool's reach (`Disabled.excludes`, #962). One covering test code alone, or no
+    file, weakens the tool instead."""
+    # A rule wrong for tests, off for tests alone (`TestCode.free`), covers no product file's rule.
+    tests = facts.once(TestCode)
+    if not (disabled.excludes or _unreasoned(disabled)):
+        return False
+    languages = facts.once(_languages).get(disabled.tool, frozenset())
+    return any(_covered(disabled, tests, product_files(language, None, facts)) for language in languages)
+
+
+def _languages(_facts: Facts) -> dict[str, frozenset[str]]:
+    return {tool.name: tool.languages for tool in known_tools()}
+
+
+def _covered(disabled: Disabled, tests: TestCode, sources: Iterable[SourceFile]) -> tuple[str, ...]:
+    """The paths of `sources` `disabled` switches its rule off for: in a test file, a rule wrong for tests is none."""
+    rule = disabled.diagnostic
+    return tuple(
+        sorted(
+            source.path
+            for source in sources
+            if disabled.covers(source.path) and tests.counted(disabled.tool, source.path, (rule,))
+        )
+    )
+
+
 def breaches(facts: Facts, language: str, unit: str, check: str, ran: tuple[str, ...]) -> Iterator[str]:
-    """Each suppression in `unit`'s `language` product files that breaches `check`, as `path:line: tool ... why`."""
-    paths = {source.path for source in product_files(language, unit, facts)}
+    """Each suppression in `unit`'s `language` product files that breaches `check`, as `path:line: tool ... why`, or
+    for one in configuration, `settings file: tool rule off for glob ... why`."""
+    return (said for _, said in _breaching(facts, language, unit, check, ran))
+
+
+def breaching_files(facts: Facts, language: str, unit: str, check: str, ran: tuple[str, ...]) -> frozenset[str]:
+    """The files of `breaches`."""
+    return frozenset(path for paths, _ in _breaching(facts, language, unit, check, ran) for path in paths)
+
+
+type _Breach = tuple[tuple[str, ...], str]
+
+
+def _breaching(facts: Facts, language: str, unit: str, check: str, ran: tuple[str, ...]) -> Iterator[_Breach]:
+    """Each breach of `check` in `unit`'s `language` product files, as the paths it covers and what `breaches` says
+    of it."""
+    sources = product_files(language, unit, facts)
+    tests = facts.once(TestCode)
+    yield from _inline(facts, {source.path for source in sources}, check, ran, tests)
+    yield from _configured(facts, sources, check, ran, tests)
+
+
+def _configured(
+    facts: Facts, sources: list[SourceFile], check: str, ran: tuple[str, ...], tests: TestCode
+) -> Iterator[_Breach]:
+    """Each rule configuration switches off for some paths with no reason beside it, covering some of `sources`: a
+    suppression for the files it covers (docs/rules.md section 7). A rule wrong for test code, off only for tests, is
+    none (`TestCode.free`)."""
+    for disabled in facts.of(Disabled):
+        tool = disabled.tool
+        if not _unreasoned(disabled) or _policy().checks[tool] != check or not _runs(tool, ran) or tests.free(disabled):
+            continue
+        rule = disabled.diagnostic
+        if covered := _covered(disabled, tests, sources):
+            # An exclusion names its paths alone (cargo-mutants' `exclude_globs`).
+            what = tool if rule == disabled.glob else f"{tool} {rule}"
+            yield covered, f"{disabled.origin.path}: {what} off for {disabled.glob} {_NO_REASON}"
+
+
+def _inline(facts: Facts, paths: set[str], check: str, ran: tuple[str, ...], tests: TestCode) -> Iterator[_Breach]:
+    """Each inline suppression in `paths` that breaches `check`."""
     seen: set[tuple[str, int]] = set()
-    tests: TestCode | None = None
     for suppressions in facts.of(Suppressions):
         path = suppressions.origin.path
         if path not in paths or _enforced(facts, suppressions):
@@ -83,24 +170,29 @@ def breaches(facts: Facts, language: str, unit: str, check: str, ran: tuple[str,
             if _policy().checks.get(tool) != check or not _runs(tool, ran) or (path, found.line) in seen:
                 continue
             if why := _breach(found, tool):
-                tests = tests or TestCode(facts)
                 if found.rules and not tests.counted(tool, path, found.rules):
                     continue  # rules wrong for test code, in a test file: no suppression (#558)
                 seen.add((path, found.line))
-                yield f"{path}:{found.line}: {found.what or f'a {tool} suppression'} {why}"
+                yield (path,), f"{path}:{found.line}: {found.what or f'a {tool} suppression'} {why}"
 
 
 def breached(result: Result, facts: Facts, language: str, unit: str, check: str, ran: tuple[str, ...]) -> Result:
-    """A pass or warning that fails for the suppressions in the unit that breach `check`, naming them."""
-    if result.status not in FILLS or not check:  # a failure is not in FILLS
+    """A pass, warning or unknown that fails for the suppressions in the unit that breach `check`, naming them: a
+    defect the repository shows fails whatever is unknown (docs/rules.md section 1, rule 1)."""
+    if result.status in (Status.FAIL, Status.SKIP) or not check:
         return result
-    found = tuple(breaches(facts, language, unit, check, ran))
-    if not found:
+    breaching = tuple(_breaching(facts, language, unit, check, ran))
+    if not breaching:
         return result
+    found = tuple(said for _, said in breaching)
     more = len(found) - _SHOWN
     said = (*found[:_SHOWN], *([f"and {more} more"] if more > 0 else ()))
     message = f"{result.message}, but {_faults(found)}"
-    return replace(result.with_details(*said), status=Status.FAIL, message=message, floor=FILLS[result.status])
+    # A breaching file's lines fill nothing; the rest keep what they fill (an unknown: what the known facts earn, #932).
+    lines = {source.path: source.lines for source in product_files(language, unit, facts)}
+    gone = sum(lines[path] for path in {path for paths, _ in breaching for path in paths})
+    kept = lost(result.histogram, 1 - gone / sum(lines.values()))  # a breaching file holds a line at least (#937)
+    return relined(result.with_details(*said), kept, status=Status.FAIL, message=message, causes=())
 
 
 def _faults(found: tuple[str, ...]) -> str:
@@ -122,4 +214,4 @@ def _plural(why: str) -> str:
     return f"{verb.removesuffix('s')} {rest}"
 
 
-__all__ = ["breached", "breaches"]
+__all__ = ["allowed", "breached", "breaches", "breaching_files", "costs_lines"]

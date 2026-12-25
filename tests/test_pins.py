@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.facts.pins import _command, exact
+from project_validator.facts import Origin
+from project_validator.facts.pins import PinnedTool, _command, exact, pins
 from project_validator.tools.pins import _package_json, _pre_commit, _requirements
+from tests.support import github_job, project_facts
 
 
 def _pinned(facts: object) -> list[tuple[str, str]]:
@@ -52,6 +54,20 @@ class CommandTests(unittest.TestCase):
         )
         self.assertEqual(list(_command(("cargo", "install", "cargo-nextest@0.9.72"))), [("cargo-nextest", "0.9.72")])
         self.assertEqual(list(_command(("cargo", "install", "--version", "1.0"))), [])
+        self.assertEqual(list(_command(("cargo", "install", "cargo-audit"))), [])  # not pinned
+
+    def test_cargo_install_s_option_values_are_no_crates(self) -> None:
+        """`--root /opt/tools` and `--features cli` take a value, not a crate (#842)."""
+        argv = ("cargo", "install", "--root", "/opt/tools", "cargo-audit", "--version", "0.20.0", "--features", "cli")
+        self.assertEqual(list(_command(argv)), [("cargo-audit", "0.20.0")])
+        self.assertEqual(
+            list(_command(("cargo", "install", "-j", "4", "-F", "x", "cargo-deny@0.16.1"))), [("cargo-deny", "0.16.1")]
+        )
+
+    def test_a_variable_in_an_install_is_read_with_its_value(self) -> None:
+        """`pip install $TOOL==24.8.0` with `TOOL=black` pins black (#843)."""
+        files = {"a.py": "", **github_job("ubuntu-latest", "TOOL=black\npip install $TOOL==24.8.0")}
+        self.assertEqual(pins(project_facts(files)), {"black": {"24.8.0"}})
 
 
 class FileTests(unittest.TestCase):
@@ -65,6 +81,16 @@ class FileTests(unittest.TestCase):
             "- not a repo\n"
         )
         self.assertEqual(_pinned(_pre_commit(".pre-commit-config.yaml", text)), [("black", "24.8.0")])
+
+    def test_each_hook_of_a_pinned_repo_is_pinned_in_its_file(self) -> None:
+        text = (
+            "repos:\n- repo: https://github.com/x/none\n  rev: v1.0.0\n"  # no hooks: the next repo is still read
+            "- repo: https://github.com/psf/black\n  rev: 24.8.0\n  hooks:\n  - not a hook\n  - name: no id\n"
+            "  - id: black\n"
+        )
+        pinned = _pre_commit(".pre-commit-config.yaml", text)
+        found = [(pin.origin, pin.package, pin.version) for pin in pinned if isinstance(pin, PinnedTool)]
+        self.assertEqual(found, [(Origin(path=".pre-commit-config.yaml"), "black", "24.8.0")])
 
     def test_files_that_do_not_parse_pin_nothing(self) -> None:
         self.assertEqual(_pinned(_pre_commit(".pre-commit-config.yaml", "repos: [")), [])

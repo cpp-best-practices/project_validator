@@ -75,7 +75,9 @@
             "committed": [
               "target/"
             ],
+            "inside": 1,
             "language": "Scala",
+            "tracked": 3,
             "unit": "."
           }
         ]
@@ -165,7 +167,9 @@
             "branch": {
               "answer": "no",
               "gated": [],
-              "gates": {},
+              "gates": {
+                "scoverage": "coverageMinimumBranchTotal with coverageFailOnMinimum := true"
+              },
               "known": [
                 "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)",
                 "sbt jacoco"
@@ -207,7 +211,9 @@
             "statement": {
               "answer": "no",
               "gated": [],
-              "gates": {},
+              "gates": {
+                "scoverage": "coverageMinimumStmtTotal with coverageFailOnMinimum := true"
+              },
               "known": [
                 "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)"
               ],
@@ -982,14 +988,6 @@
         "consider running sbt \"scalafixAll --check\" (or mill __.fix --check) in CI"
       ],
       "message": "no static analyzer runs",
-      "status": "FAIL"
-    },
-    "status-badges": {
-      "details": [
-        "add a CI status badge, e.g. ![ci](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)",
-        "add a quality badge: coverage (Codecov, Coveralls) or analysis (SonarCloud, Codacy, OpenSSF Scorecard)"
-      ],
-      "message": "no README",
       "status": "FAIL"
     },
     "tests-run": {

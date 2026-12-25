@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import enum
+import math
 import os
 import shutil
 import subprocess
-from collections.abc import Callable, Collection, Iterator
-from dataclasses import dataclass, field
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Literal, cast
@@ -27,24 +28,123 @@ class Status(enum.StrEnum):
     PASS = "PASS"  # noqa: S105 - a result status, not a password
     WARN = "WARN"
     FAIL = "FAIL"
-    ERROR = "ERROR"
+    UNKNOWN = "UNKNOWN"
     SKIP = "SKIP"
 
     @property
     def severity(self) -> int:
-        """How bad the status is, for the worst of several to win: SKIP < PASS < WARN < FAIL < ERROR."""
+        """How bad the status is, for the worst of several to win: SKIP < PASS < WARN < UNKNOWN < FAIL: a defect the
+        repository shows is FAIL, whatever is unknown (#929)."""
         return _SEVERITY.index(self)
 
 
-_SEVERITY = (Status.SKIP, Status.PASS, Status.WARN, Status.FAIL, Status.ERROR)
-# How much of its slot a result fills, by status (see `project_validator.score`); other statuses fill nothing.
-FILLS = {Status.PASS: 1.0, Status.WARN: 0.5}
+_SEVERITY = (Status.SKIP, Status.PASS, Status.WARN, Status.UNKNOWN, Status.FAIL)
 
 
-def filled_by(status: Status, share: float, floor: float) -> float:
-    """How much of its slot a result fills, before tool strength; an ERROR or FAIL fills its `floor` (a FAIL's: the
-    share its runs reach)."""
-    return floor if status in {Status.ERROR, Status.FAIL} else FILLS.get(status, 0.0) * share
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Cause:
+    """A row of the cause table (`policy/causes.toml`, #931): what a line lands on, with its status and value, and the
+    ledger's heading and fix. A ledger row is booked by the ledger alone, never a line's cause."""
+
+    name: str
+    kind: str
+    title: str
+    fix: str
+    status: Status | None = None
+    value: float = 1.0
+
+
+CAUSES: Mapping[str, Cause] = {
+    name: Cause(
+        name=name,
+        kind=row["kind"],
+        title=row["title"],
+        fix=row["fix"],
+        status=Status(row["status"].upper()) if "status" in row else None,
+        value=row.get("value", 1.0),
+    )
+    for name, row in policy_tables.load("causes").items()
+}
+# A result's lines by cause, each a share of the lines it judges (#930): a line all of whose causes pass names none.
+type Histogram = tuple[tuple[tuple[str, ...], float], ...]
+
+
+def _line_cause(name: str) -> Cause:
+    found = CAUSES[name]
+    if found.status is None:
+        raise ValueError(f"{name!r} is booked by the ledger, not a line's cause")
+    return found
+
+
+def worth(causes: tuple[str, ...]) -> float:
+    """What a line with these causes is worth: the product of its causes' values."""
+    return math.prod(_line_cause(cause).value for cause in causes)
+
+
+def status_of(causes: tuple[str, ...]) -> Status:
+    """A line's status: the worst of its causes'; PASS when it names none."""
+    return max((_line_cause(cause).status or Status.PASS for cause in causes), key=_SEVERITY.index, default=Status.PASS)
+
+
+def histogram_of(status: Status, share: float, floor: float, causes: tuple[str, ...]) -> Histogram:
+    """The lines of a result by cause, from its status, `share`, `floor` and `causes` (#930, #931): `floor` is the share
+    of its lines that pass whole (a FAIL's or UNKNOWN's runs read, a WARN's code gated before merge), `share` how far it
+    reaches; between them its lines land on `causes` (a FAIL's: absent unless it names another); the rest is absent,
+    or for an UNKNOWN not known, beside what it lifts or lowers. A SKIP judges no line."""
+    if status is Status.SKIP:
+        return ()
+    parts: Histogram
+    if status is Status.PASS:
+        parts = (((), share), (("absent",), 1.0 - share))
+    elif status is Status.WARN:
+        parts = (((), floor), (causes, share - floor), (("absent",), 1.0 - share))
+    elif status is Status.UNKNOWN:
+        parts = (((), floor), ((*causes, "unknown"), 1.0 - floor))
+    else:
+        parts = (((), floor), (causes or ("absent",), 1.0 - floor))
+    return tuple((found, lines) for found, lines in parts if lines > 0)
+
+
+def scaled(histogram: Histogram, part: float) -> Histogram:
+    """`histogram` as `part` of a larger one's lines (#937)."""
+    return tuple((causes, lines * part) for causes, lines in histogram if lines * part > 0)
+
+
+def merged(*histograms: Histogram) -> Histogram:
+    """The lines of `histograms` together, each cause tuple once, in the order first seen."""
+    lines: dict[tuple[str, ...], float] = {}
+    for histogram in histograms:
+        for causes, part in histogram:
+            lines[causes] = lines.get(causes, 0.0) + part
+    return tuple(lines.items())
+
+
+def itemized(items: Iterable[tuple[str, ...]]) -> Histogram:
+    """The lines of a check that fills by its own items (scripts, files, manifests), each the causes of one item: every
+    item weighs the same (#933, #939)."""
+    causes = list(items)
+    return merged(*(((each, 1 / len(causes)),) for each in causes))
+
+
+def lost(histogram: Histogram, kept: float) -> Histogram:
+    """`histogram` keeping `kept` of its lines, each with its causes; the rest absent (a breach, uncompiled code)."""
+    return merged(scaled(histogram, kept), scaled(((("absent",), 1.0),), 1.0 - kept))
+
+
+def adding(histogram: Histogram, cause: str) -> Histogram:
+    """`histogram` with `cause` first among each line's causes (losses book a line under its first), but those
+    absent (no tool reaches them to hold them)."""
+    return merged(
+        *(
+            (((causes if "absent" in causes else tuple(dict.fromkeys((cause, *causes)))), lines),)
+            for causes, lines in histogram
+        )
+    )
+
+
+def filled(histogram: Histogram) -> float:
+    """How much of its slot a histogram fills, before tool strength: the mean worth of its lines."""
+    return sum(lines * worth(causes) for causes, lines in histogram)
 
 
 class Detail(str):
@@ -110,28 +210,66 @@ class Result:
     places: tuple[Placed, ...] = field(default=(), compare=False)
     # The part of the gate's scope it covers, when tools reach only some code (upstream #333); scales its score.
     share: float = 1.0
-    # For an ERROR, what the known facts alone fill: unread files may hide a run, but the runs read still count, so
-    # deleting what could not be read never raises the score (upstream #478).
+    # For an UNKNOWN, what the known facts alone fill: unread files may hide a run, but the runs read still count, so
+    # deleting what could not be read never raises the score (upstream #478). For a FAIL, the share its runs reach; for
+    # a WARN, the share of its code that is in place, gated before merge (see `histogram_of`).
     floor: float = 0.0
-    # For a WARN, why the gate is held below the bar, for the ledger (`losses.CAUSES`): "after-merge", "rest", ...
-    held: str = ""
+    # The rows of `CAUSES` its lines short of passing land on (#931): a WARN names at least one and its status is
+    # theirs; a FAIL that names none is absent. An UNKNOWN keeps the causes of what it lifts or lowers.
+    causes: tuple[str, ...] = ()
+    # Its lines by cause, when the check knows them file by file (#937): they replace `share` and `floor`.
+    lines: Histogram = field(default=(), compare=False)
+
+    def __post_init__(self) -> None:
+        if self.lines:
+            self._check_lines()
+        if self.status is Status.WARN and not self.causes:
+            raise ValueError(f"a WARN names its causes (policy/causes.toml): {self.message!r}")
+        if self.status in (Status.WARN, Status.FAIL) and self.causes and status_of(self.causes) is not self.status:
+            raise ValueError(f"{self.status} for causes {self.causes} ({status_of(self.causes)}): {self.message!r}")
+
+    def _check_lines(self) -> None:
+        """Lines replace the share and floor, add up to all of them, and give the status."""
+        if (self.share, self.floor) != (1.0, 0.0):
+            raise ValueError(f"lines replace the share and floor: {self.message!r}")
+        if not math.isclose(total := sum(part for _, part in self.lines), 1.0):
+            raise ValueError(f"lines add up to {total:g}: {self.message!r}")
+        # A FAIL needs a failing line, absent ones included; any other status is the worst of the lines a run reaches
+        # (a WARN that reaches part of its code keeps its absent lines, as `histogram_of` gives them).
+        reached = [status_of(causes) for causes, _ in self.lines if "absent" not in causes]
+        worst = max((*reached, *((Status.FAIL,) if len(reached) < len(self.lines) else ())), key=_SEVERITY.index)
+        given = worst if self.status is Status.FAIL else max(reached, key=_SEVERITY.index, default=Status.PASS)
+        if given is not self.status:
+            raise ValueError(f"{self.status} for lines of {given}: {self.message!r}")
+
+    @property
+    def histogram(self) -> Histogram:
+        """Its lines by cause: `lines`, or as its status, share and floor give them (see `histogram_of`)."""
+        return self.lines or histogram_of(self.status, self.share, self.floor, self.causes)
 
     @property
     def fill(self) -> float:
         """How much of its slot it fills, before tool strength."""
-        return filled_by(self.status, self.share, self.floor)
+        return filled(self.histogram)
+
+    @property
+    def reached(self) -> float:
+        """The share of its lines a gate's runs reach: those not absent."""
+        return sum(part for causes, part in self.histogram if "absent" not in causes)
 
     @classmethod
     def passed(cls, message: str, *details: str) -> Result:
         return cls(status=Status.PASS, message=message, details=details)
 
     @classmethod
-    def warned(cls, message: str, *details: str, held: str = "") -> Result:
-        return cls(status=Status.WARN, message=message, details=details, held=held)
+    def warned(cls, message: str, *details: str, cause: str) -> Result:
+        """A warning, on the row of `CAUSES` that holds it below the bar."""
+        return cls(status=Status.WARN, message=message, details=details, causes=(cause,))
 
     @classmethod
-    def failed(cls, message: str, *details: str) -> Result:
-        return cls(status=Status.FAIL, message=message, details=details)
+    def failed(cls, message: str, *details: str, cause: str = "") -> Result:
+        """A failure: absent, unless `cause` names the row of `CAUSES` that fails it (report-only, by-hand, ...)."""
+        return cls(status=Status.FAIL, message=message, details=details, causes=(cause,) if cause else ())
 
     @classmethod
     def skipped(cls, message: str, *details: str) -> Result:
@@ -146,8 +284,14 @@ class Result:
             places=self.places,
             share=self.share,
             floor=self.floor,
-            held=self.held,
+            causes=self.causes,
+            lines=self.lines,
         )
+
+
+def relined(result: Result, lines: Histogram, *, status: Status, message: str, causes: tuple[str, ...]) -> Result:
+    """`result` judged by `lines` (#937), which replace its share and floor."""
+    return replace(result, status=status, message=message, causes=causes, lines=lines, share=1.0, floor=0.0)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -160,6 +304,9 @@ class Placed:
     tools: tuple[str, ...] = ()
     # The `--auxiliary` names (role, language, directory) matching the code, when it is auxiliary code only.
     auxiliary: tuple[str, ...] = ()
+    # The share of its ecosystem's product lines in the unit that it judges: a unit places its product and its
+    # auxiliary languages apart (#934).
+    part: float = 1.0
 
 
 DEFAULT_MAX_FILE_SIZE: int = policy_tables.load("limits")["files"]["most_bytes"]
@@ -208,7 +355,7 @@ class Project:
     auxiliary: tuple[str, ...] = ()
     # `--primary`: the product's code; the rest is auxiliary (upstream #386).
     primary: tuple[str, ...] = ()
-    # The repository file's auxiliary and test-data entries; test data is left out like `excluded`.
+    # The repository file's entries; test data and vendored code are left out like `excluded`.
     named: Named = field(default_factory=Named)
     # Cached listings, so the tree is walked once.
     _listed: dict[object, Collection[str]] = field(default_factory=dict, repr=False, compare=False)
@@ -254,11 +401,23 @@ class Project:
         """Every file of the project, skipping hidden, excluded and vendored directories and build trees.
 
         `hidden` names hidden top-level directories to include (`.github`), or with `**/name` at any depth
-        (`**/.vitepress`).
+        (`**/.vitepress`); `*` includes every hidden directory but those named `!name`.
         """
         if ("files", hidden) not in self._listed:
             self._listed[("files", hidden)] = sorted(self._walk_files(hidden))
         return list(self._listed[("files", hidden)])
+
+    def vendored_files(self, *, hidden: frozenset[str] = frozenset()) -> list[str]:
+        """The files below the repository file's vendored entries: left out of `files`, read only as vendored code
+        (its sources, its licence files)."""
+        named = tuple(self.named.vendored)
+        if not named:
+            return []
+        if ("vendored files", hidden) not in self._listed:  # pragma: no mutate (a cache key)
+            walked = self._walk_files(hidden, keep=frozenset(named))
+            below = (path for path in walked if any(path == name or path.startswith(f"{name}/") for name in named))
+            self._listed[("vendored files", hidden)] = sorted(below)
+        return list(self._listed[("vendored files", hidden)])
 
     def tracked_files(self) -> list[str]:
         """The files git tracks, or every file outside a git checkout; exclusions apply."""
@@ -357,9 +516,10 @@ class Project:
         return ignored.returncode == 0
 
     def _left_out(self) -> frozenset[str]:
-        """`excluded` and the repository file's test data: never judged."""
+        """`excluded` and the repository file's test data and vendored code: never judged."""
         if "left out" not in self._listed:
-            self._listed["left out"] = frozenset({*map(str, self.excluded), *self.named.test_data})
+            named = (*self.named.test_data, *self.named.vendored)
+            self._listed["left out"] = frozenset({*map(str, self.excluded), *named})
         return frozenset(self._listed["left out"])
 
     def _excludes(self, relative: str) -> bool:
@@ -373,9 +533,13 @@ class Project:
         """Every file outside a git checkout, build trees included (unlike `files`)."""
         return sorted(self._walk_files(frozenset(), build_trees=True))
 
-    def _walk_files(self, hidden: frozenset[str], *, build_trees: bool = False) -> Iterator[str]:
+    def _walk_files(
+        self, hidden: frozenset[str], *, build_trees: bool = False, keep: frozenset[str] = frozenset()
+    ) -> Iterator[str]:
+        """The files `files` lists; `keep` names left-out entries walked all the same."""
         from project_validator.ecosystems import is_build_tree
 
+        left_out = self._left_out() - keep
         for directory, subdirectories, files in os.walk(self.root):
             current = Path(directory)
             relative = PurePosixPath(current.relative_to(self.root).as_posix())
@@ -384,7 +548,7 @@ class Project:
                 for name in subdirectories
                 if _shown(name, top=current == self.root, hidden=hidden)
                 and name not in _SKIPPED_DIRECTORIES
-                and str(relative / name) not in self._left_out()
+                and str(relative / name) not in left_out
                 and (build_trees or not is_build_tree(current / name))
                 and not self._git_ignores(f"{relative / name}/")
             ]
@@ -392,14 +556,15 @@ class Project:
             found = (
                 str(PurePosixPath(relative, name))
                 for name in files
-                if _exists(current / name) and str(relative / name) not in self._left_out()
+                if _exists(current / name) and str(relative / name) not in left_out
             )
             yield from (path for path in found if not self._git_ignores(path))
 
 
 def _shown(name: str, *, top: bool, hidden: frozenset[str]) -> bool:
     """Whether a directory is walked: not hidden, or named in `hidden` (see `Project.files`)."""
-    return not name.startswith(".") or (top and name in hidden) or f"**/{name}" in hidden
+    every = "*" in hidden and f"!{name}" not in hidden
+    return not name.startswith(".") or every or (top and name in hidden) or f"**/{name}" in hidden
 
 
 class ExtractionError(Exception):
@@ -466,7 +631,7 @@ class Context:
 
     @cached_property
     def local_pipeline(self) -> bool:
-        """Whether the pipeline is local checks (no CI), judged at an entry level."""
+        """Whether the pipeline is local checks (no CI), which run by hand."""
         from project_validator.ci.local_checks import LOCAL_CHECKS
 
         return bool(self.ci_files) and all(ci_file.provider is LOCAL_CHECKS for ci_file in self.ci_files)
@@ -569,8 +734,6 @@ class Check:
     languages_from: Callable[[], frozenset[str]] = field(default=_no_languages, repr=False, compare=False)
     # The tool aspect judged (coverage, format), as the support matrix names it; None without tools.
     aspect: str | None = None
-    # Only CI can satisfy it (ci-present): with local checks as the pipeline it warns, not fails (upstream #384).
-    ci_only: bool = False
 
     @property
     def languages(self) -> frozenset[str]:
@@ -582,20 +745,16 @@ class Check:
         return not self.languages or bool(self.languages & languages)
 
 
-def check(
-    *, name: str, description: str, languages: frozenset[str] = frozenset(), ci_only: bool = False
-) -> Callable[[CheckFunction], Check]:
+def check(*, name: str, description: str, languages: frozenset[str] = frozenset()) -> Callable[[CheckFunction], Check]:
     """Turn a function taking a `Context` and returning a `Result` into a discoverable `Check`."""
 
     def wrap(function: CheckFunction) -> Check:
-        return Check(
-            name=name, description=description, run=function, languages_from=lambda: languages, ci_only=ci_only
-        )
+        return Check(name=name, description=description, run=function, languages_from=lambda: languages)
 
     return wrap
 
 
-def repository_check(*, name: str, description: str, ci_only: bool = False) -> Callable[[CheckFunction], Check]:
+def repository_check(*, name: str, description: str) -> Callable[[CheckFunction], Check]:
     """A check of the repository as one (its files or its CI configuration), not of the tools each unit runs: those
     are `answered_check`s. tests/test_architecture.py holds every built-in check to one of the two."""
-    return check(name=name, description=description, ci_only=ci_only)
+    return check(name=name, description=description)

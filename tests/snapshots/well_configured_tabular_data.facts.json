@@ -73,8 +73,7 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "primary": []
     },
     {
       "build_systems": [],
@@ -574,6 +573,7 @@
       "ecosystems": [
         "JSON Schema"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -591,6 +591,7 @@
         "Python",
         "Tabular data"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:validate",
       "kind": "Job",
@@ -612,6 +613,7 @@
       "configurations": [],
       "default_compiler": true,
       "ecosystems": [],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Job",
@@ -638,6 +640,7 @@
       "on": [],
       "only": null,
       "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "switched_off": "",
       "updater": "Dependabot"
     },
     {

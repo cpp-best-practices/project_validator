@@ -8,54 +8,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from project_validator.core import CAUSES as CAUSE_ROWS
+from project_validator.facts.auxiliary import COMMAND_LINE_KEY
 from project_validator.named import COMMAND_LINE
 from project_validator.score import Cell, Score, slot_dict, where
 from project_validator.words import counted
 
-# Each cause: what it is, and what corrects it.
-CAUSES: dict[str, tuple[str, str]] = {
-    "failing": ("Gates that fail", "put the gate in place in CI (each is a next step)"),
-    "unknown": (
-        "Gates whose answer is not known",
-        "each unread item is a next step: pass --fetch for another repository's workflow or action, or run the tool "
-        "in a step the validator reads",
-    ),
-    "rest": (
-        "Gates with the core but not the rest",
-        "add what each check names as missing (more warning flags, a second sanitizer, a kept fuzz corpus, ...)",
-    ),
-    "lines": (
-        "Coverage enforced on lines where branches can be",
-        "measure branch coverage and fail CI when it falls below a threshold",
-    ),
-    "weaker": (
-        "Runs weaker than enforcing",
-        "replace an unmaintained tool, fail the job on what a fixer changes (`git diff --exit-code`), and fail on "
-        "all findings, not only new ones",
-    ),
-    "property": ("Properties present but incomplete", "complete them as each check says"),
-    "warning": ("Checks short of the bar for other reasons", "do what each check's message says it lacks"),
-    "after-merge": (
-        "Gates that run only after merge",
-        "run them on pull requests too, so a change is checked before it lands",
-    ),
-    "label": (
-        "Gates that run only on labelled pull requests",
-        "run them on every pull request, or have a workflow label every pull request: a label a person must add can "
-        "be forgotten",
-    ),
-    "unproven": (
-        "CI configurations with no proof they run",
-        "show that the CI runs (its status badge in the README), or remove its configuration if it no longer runs",
-    ),
-    "reach": ("Tools that reach only part of the code", "point the tools at all of the product's code"),
-    "turned-off": (
-        "Tools weakened by what is turned off",
-        "turn the rules that find bugs back on, in the configuration and in comments, and fix what they find; "
-        "code that needs a rule off belongs in one small, well-tested place",
-    ),
-    "found": ("Defects the validator found", "fix what the check reports"),
-}
+# Each cause the ledger books: what it is, and what corrects it (`policy/causes.toml`, #931).
+CAUSES: dict[str, tuple[str, str]] = {name: (cause.title, cause.fix) for name, cause in CAUSE_ROWS.items()}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -65,6 +25,7 @@ class Lost:
     check: str
     ecosystem: str
     unit: str
+    tier: str
     points: float
     detail: str = ""
 
@@ -80,7 +41,7 @@ class Lost:
 
     def as_dict(self) -> dict[str, object]:
         return {
-            **slot_dict(self.check, self.ecosystem, self.unit),
+            **slot_dict(self.check, self.ecosystem, self.unit, self.tier),
             "points": round(self.points, 2),
             "detail": self.detail,
         }
@@ -152,7 +113,7 @@ def _detail(cell: Cell, cause: str, weakened: dict[str, tuple[float, float]]) ->
 # The ledger's list of what decided which code was judged (`Score.scope`): it costs no points itself.
 NAMED_TITLE = "Code named apart"
 NAMED_NOTE = "what decided which code was judged; it costs no points itself"
-_NAMED = {"auxiliary": "auxiliary", "test-data": "test data, not judged"}
+_NAMED = {"auxiliary": "auxiliary", "test-data": "test data, not judged", "vendored": "vendored, not judged"}
 
 
 def named_entries(scope: Mapping[str, object]) -> list[str]:
@@ -162,7 +123,7 @@ def named_entries(scope: Mapping[str, object]) -> list[str]:
     for key, label in _NAMED.items():
         entries = scope.get(key)
         found += [f"{label}: {path} ({reason})" for path, reason in _items(entries)]
-    for option, names in _items(scope.get("command line")):
+    for option, names in _items(scope.get(COMMAND_LINE_KEY)):
         found.append(f"{option} {' '.join(map(str, names if isinstance(names, list) else ()))}: {COMMAND_LINE}")
     return found
 
@@ -177,9 +138,16 @@ def losses(scored: Score) -> tuple[Losses, ...]:
     by_cause: dict[str, list[Lost]] = {}
     for cell in scored.cells:
         for cause, slots in cell.lacks():
-            if slots > 1e-9:
+            if slots > 1e-9:  # pragma: no mutate (exactly 1e-9 slots is rounding either way)
                 points, detail = 100.0 * slots / scored.slots, _detail(cell, cause, weakened)
-                lost = Lost(check=cell.check, ecosystem=cell.ecosystem, unit=cell.unit, points=points, detail=detail)
+                lost = Lost(
+                    check=cell.check,
+                    ecosystem=cell.ecosystem,
+                    unit=cell.unit,
+                    tier=cell.tier,
+                    points=points,
+                    detail=detail,
+                )
                 by_cause.setdefault(cause, []).append(lost)
     found = (
         Losses(cause=cause, slots=tuple(sorted(slots, key=lambda lost: (-lost.points, lost.check, lost.where))))

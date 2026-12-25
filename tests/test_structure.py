@@ -4,8 +4,10 @@ import unittest
 from typing import Any, cast
 from unittest import mock
 
-from project_validator.core import Check, Result, Status
+from project_validator.core import Check, Context, Options, Project, Result, Status
 from project_validator.ecosystems import C_AND_CXX, C_FAMILY, isolated_registry, register
+from project_validator.facts.structure import SourceFile
+from project_validator.named import read_named
 from project_validator.plugins import discover
 from project_validator.runner import run_check
 from tests.support import (
@@ -193,7 +195,7 @@ class LanguageApplicabilityTests(unittest.TestCase):
             ):
                 context = make_context(root)
                 self.assertEqual(run_check(_check("generic"), context).status, Status.PASS)
-                self.assertEqual(run_check(_check("cpp", C_FAMILY), context).status, Status.ERROR)
+                self.assertEqual(run_check(_check("cpp", C_FAMILY), context).status, Status.UNKNOWN)
 
     def test_checks_run_exactly_for_the_layouts_in_their_languages(self) -> None:
         for language in ("C", "C++", "Rust", "Python"):
@@ -235,3 +237,106 @@ class LanguageApplicabilityTests(unittest.TestCase):
             context = make_context(root)
             self.assertEqual(run_check(_check("cpp", C_FAMILY), context).status, Status.SKIP)
             self.assertEqual(run_check(_check("generic"), context).status, Status.PASS)
+
+
+class HiddenFolderTests(unittest.TestCase):
+    """Rules §3, §4: code in hidden folders is judged, but for those that hold no project code (#810)."""
+
+    def test_every_hidden_folder_but_tool_state_holds_sources(self) -> None:
+        from project_validator.facts.structure import SourceFile
+
+        files = dict.fromkeys(
+            (
+                ".travis/a.py",
+                ".scripts/b.py",
+                ".config/c.py",
+                ".github/d.py",
+                "src/e.py",
+                "docs/.storybook/f.py",
+                ".venv/lib/g.py",
+                ".tox/py/h.py",
+                "src/.mypy_cache/i.py",
+            ),
+            "print(1)\n",
+        )
+        with temp_project(files) as root:
+            found = sorted(source.origin.path for source in make_context(root).facts.of(SourceFile))
+        self.assertEqual(
+            found, [".config/c.py", ".github/d.py", ".scripts/b.py", ".travis/a.py", "docs/.storybook/f.py", "src/e.py"]
+        )
+
+
+class TemplateTests(unittest.TestCase):
+    def test_a_template_s_code_is_product_in_its_language(self) -> None:
+        """Rules §4: templates are product in their target language (#811)."""
+        from project_validator.facts.auxiliary import AuxiliaryCode
+
+        with temp_project({"src/a.c": "int main(void) { return 0; }\n", "templates/gen.py": "print(1)\n"}) as root:
+            context = make_context(root)
+            [auxiliary] = context.facts.of(AuxiliaryCode)
+            self.assertIn("Python", context.structure.languages)
+            self.assertEqual(auxiliary.implied, ())
+
+
+class SourceLinesTests(unittest.TestCase):
+    def test_binary_formats_and_named_vendored_code_have_no_lines(self) -> None:
+        files = {
+            "src/a.py": "x = 1\ny = 2\n",
+            "logo.png": "\x89PNG\r\n\x1a\n\n\n",
+            "lib/dav.js": "var a\nvar b\n",
+            ".project_validator.toml": '[vendored]\n"lib/dav.js" = "copy of tsdav 2.0.3"\n',
+        }
+        with temp_project(files) as root:
+            context = Context(Project(root, named=read_named(root)), discover().providers, Options())
+            sources = {source.path: source for source in context.facts.of(SourceFile)}
+        self.assertEqual(
+            {
+                path: (source.role, source.lines)
+                for path, source in sources.items()
+                if path != ".project_validator.toml"
+            },
+            {"src/a.py": ("product", 2), "logo.png": ("product", 0), "lib/dav.js": ("vendored", 0)},
+        )
+
+
+class BuiltLanguageTests(unittest.TestCase):
+    def test_a_tooling_build_file_s_languages_are_the_product_s(self) -> None:
+        """Rules §3: tooling is product, so C that tools/CMakeLists.txt builds is not auxiliary for being only in
+        tests (#861)."""
+        from project_validator.facts.auxiliary import AuxiliaryCode
+
+        files = {
+            "src/main.py": "print(1)\n",
+            "tests/check.c": "int main(void) { return 0; }\n",
+            "tools/CMakeLists.txt": "project(t LANGUAGES C)\n",
+        }
+        with temp_project(files) as root:
+            [auxiliary] = make_context(root).facts.of(AuxiliaryCode)
+        self.assertEqual(auxiliary.implied, ())
+
+    def test_a_test_unit_s_build_file_s_languages_stay_auxiliary(self) -> None:
+        """Only test units' build files are skipped (#861): C that tests/CMakeLists.txt builds is test code's."""
+        from project_validator.facts.auxiliary import AuxiliaryCode
+
+        files = {
+            "src/main.py": "print(1)\n",
+            "tests/check.c": "int main(void) { return 0; }\n",
+            "tests/CMakeLists.txt": "project(t LANGUAGES C)\n",
+        }
+        with temp_project(files) as root:
+            [auxiliary] = make_context(root).facts.of(AuxiliaryCode)
+        self.assertIn("C", auxiliary.implied)
+
+
+class ProjectFileTests(unittest.TestCase):
+    def test_a_vendored_test_file_is_no_test_of_the_project(self) -> None:
+        from project_validator.facts.testing import TestFile
+
+        files = {
+            "src/a.py": "def f():\n    return 1\n",
+            "tests/test_a.py": "def test_a():\n    assert 1\n",
+            "third_party/lib/tests/test_v.py": "def test_v():\n    assert 1\n",
+        }
+        with temp_project(files) as root:
+            found = make_context(root).facts.of(TestFile)
+        self.assertEqual([test.origin.path for test in found], ["tests/test_a.py"])

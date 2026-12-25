@@ -6,52 +6,118 @@ out unless all skip, agreeing results are said once, otherwise each is labelled 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
 from pathlib import PurePosixPath
+from typing import TypedDict
 
 from project_validator import policy_tables
-from project_validator.breaches import breached
+from project_validator.breaches import breached, breaching_files
 from project_validator.components import component_cache
-from project_validator.core import FILLS, Check, Context, Placed, Result, Status, reworded
+from project_validator.core import (
+    Check,
+    Context,
+    Histogram,
+    Placed,
+    Result,
+    Status,
+    adding,
+    lost,
+    merged,
+    relined,
+    reworded,
+    scaled,
+)
 from project_validator.ecosystems import Ecosystem, ecosystems_for, registered
 from project_validator.facts import Facts
-from project_validator.facts.auxiliary import auxiliary_label
+from project_validator.facts.auxiliary import auxiliary_label, implied
+from project_validator.facts.exit_status import BY_HAND
 from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
-from project_validator.facts.tools import AFTER_MERGE, ON_LABEL, WEAKER, by_settings, handling
-from project_validator.policy import UNREAD, Judge, unknown
-from project_validator.questions import AdvisedTools, InertTools, LanguageAnswers, RanTools, UnitAnswer
+from project_validator.facts.tools import AFTER_MERGE, ON_LABEL, WEAKER, WEAKER_CAUSES, by_settings, handling
+from project_validator.policy import UNREAD, Judge, files, lifted, unknown
+from project_validator.questions import AdvisedTools, InertTools, LanguageAnswers, RanTools, UnitAnswer, UnreadSettings
 from project_validator.questions.compiled import uncompiled
-from project_validator.questions.reach import Reach
+from project_validator.questions.reach import Reach, product_files, skipped_files, skipped_kind, skipped_why
 from project_validator.words import counted, folder
 
 
-def labelled(results: Mapping[str, Result]) -> Result:
-    """One result for several labelled subjects: the worst status and least share win."""
+def labelled(results: Mapping[str, Result], weights: Mapping[str, float] | None = None) -> Result:
+    """One result for several labelled subjects: the worst status wins, and each subject keeps its lines (upstream
+    #877), as the mean of their histograms by `weights` (each subject's lines; the same when not given or all 0)."""
+    status = max((result.status for result in results.values()), key=lambda status: status.severity)
+    shares = _shares(tuple(results), weights or {})
     return Result(
-        status=max((result.status for result in results.values()), key=lambda status: status.severity),
+        status=status,
         message="; ".join(f"{label}: {result.message}" for label, result in results.items()),
         details=tuple(
             reworded(f"{label}: {detail}", detail) for label, result in results.items() for detail in result.details
         ),
-        share=min(result.share for result in results.values()),
+        **_folded(status, tuple((shares[label], result) for label, result in results.items())),
     )
 
 
-def combined[K](results: Mapping[K, Result], *, label: Callable[[K, tuple[K, ...]], str], none: str) -> Result:
+# The least share a language or unit weighs, in results as in the score (policy/score.toml `[weights]`).
+FLOOR: float = policy_tables.load("score")["weights"]["floor"]
+
+
+def _shares(labels: tuple[str, ...], weights: Mapping[str, float]) -> dict[str, float]:
+    """Each label's share of the lines `weights` gives every label, at least `FLOOR` before they are made to add up,
+    as the score weighs sizes (docs/score.md): a label with no lines (a tool's settings file) still decides lines of
+    its own (#959). The same for each when none or all weigh 0."""
+    total = sum(weights.values())
+    if not total:
+        return dict.fromkeys(labels, 1.0 / len(labels))
+    floored = {label: max(FLOOR, weights[label] / total) for label in labels}
+    return {label: share / sum(floored.values()) for label, share in floored.items()}
+
+
+class _Lines(TypedDict, total=False):
+    share: float
+    lines: Histogram
+    floor: float
+    causes: tuple[str, ...]
+
+
+def _folded(status: Status, results: tuple[tuple[float, Result], ...]) -> _Lines:
+    """The lines of `status` folded from the `results`, each weighed by its share (#930, #937): a warning or failure
+    keeps each subject's lines under their own causes; an unknown keeps what they fill, as lines that pass. Its causes
+    are the first of its worst subjects'."""
+    worst = [result for _, result in results if result.status is status]
+    causes = worst[0].causes
+    if status in (Status.WARN, Status.FAIL):
+        return {"lines": merged(*(scaled(result.histogram, part) for part, result in results)), "causes": causes}
+    if status is Status.UNKNOWN:
+        return {"floor": sum(part * result.fill for part, result in results), "causes": causes}
+    # Passing, it reaches as far as its subjects do (skipped, it judges no line whatever its share).
+    return {"share": sum(part * result.share for part, result in results)}
+
+
+def combined[K](
+    results: Mapping[K, Result],
+    *,
+    label: Callable[[K, tuple[K, ...]], str],
+    none: str,
+    weights: Mapping[K, float] | None = None,
+) -> Result:
     """One result for several subjects (see the module docstring); skipped with `none` when there are none.
 
-    `label` gets each subject and all kept subjects, to name it as far as it differs.
+    `label` gets each subject and all kept subjects, to name it as far as it differs; `weights`, each subject's lines
+    (see `labelled`).
     """
     if not results:
         return Result.skipped(none)
     if judged_ := {key: result for key, result in results.items() if result.status is not Status.SKIP}:
         results = judged_
-    if len(set(results.values())) == 1:
+    # Lines are no part of a result's equality (`Result.lines`): results the same but for them are not one.
+    if len({(result, result.histogram) for result in results.values()}) == 1:
         return next(iter(results.values()))
     kept = tuple(results)
-    return labelled({label(key, kept): result for key, result in results.items()})
+    named = {key: label(key, kept) for key in results}
+    return labelled(
+        {named[key]: result for key, result in results.items()},
+        {named[key]: weight for key, weight in (weights or {}).items() if key in named},
+    )
 
 
 def _auxiliary_only(result: Result) -> tuple[str, ...]:
@@ -65,36 +131,35 @@ def _ecosystem_label(ecosystem: Ecosystem, result: Result) -> str:
     return _named(ecosystem.label, _auxiliary_only(result))
 
 
-_COMPANION = "a warning, not a failure: the {label} is not the product"
+# What a companion ecosystem's places are named as auxiliary code (`documentation only`).
+_COMPANION = implied("docs")
 
 
-def _companions(results: Mapping[Ecosystem, Result], facts: Facts) -> dict[Ecosystem, Result]:
-    """Downgrade a companion ecosystem's (a docs site's) failure to a warning when a product language is judged."""
+def _companions(folded: Result, results: Mapping[Ecosystem, Result], facts: Facts) -> Result:
+    """`folded` with a companion ecosystem's (a docs site's) places auxiliary when a product language is judged: its
+    FAIL is a FAIL at half weight (docs/rules.md section 3)."""
+    if not _product_judged(results, facts):
+        return folded
+    labels = {ecosystem.label for ecosystem in results if ecosystem.companion is not None}
+    places = tuple(
+        replace(place, auxiliary=place.auxiliary or (_COMPANION,)) if place.ecosystem in labels else place
+        for place in folded.places
+    )
+    return replace(folded, places=places)
+
+
+def _product_judged(results: Mapping[Ecosystem, Result], facts: Facts) -> bool:
+    """Whether a language with code outside the companion ecosystems' (the docs site's) is judged."""
     companions = [ecosystem.companion for ecosystem in results if ecosystem.companion is not None]
     products = {
         source.language
         for source in facts.of(SourceFile)
         if source.language and not any(pattern.search(source.path) for pattern in companions)
     }
-    if not any(
+    return any(
         ecosystem.kind == "language" and ecosystem.languages & products and result.status is not Status.SKIP
         for ecosystem, result in results.items()
-    ):
-        return dict(results)
-    return {
-        ecosystem: _warned(result, _COMPANION.format(label=ecosystem.label.lower()))
-        if ecosystem.companion is not None
-        else result
-        for ecosystem, result in results.items()
-    }
-
-
-def _warned(result: Result, *why: str) -> Result:
-    """A failure, and its places' failures, as a warning with `why`; other results unchanged."""
-    if result.status is not Status.FAIL:
-        return result
-    places = tuple(replace(place, result=_warned(place.result, *why)) for place in result.places)
-    return replace(result, status=Status.WARN, details=(*result.details, *why), places=places)
+    )
 
 
 def by_ecosystem(results: Mapping[Ecosystem, Result]) -> Result:
@@ -121,21 +186,11 @@ def check_each_ecosystem[Rules](
     """Judge each ecosystem the project uses by its rules; the worst result wins (see `_companions`)."""
     used = ecosystems_for(context.structure.languages_and_formats, rules)
     results = {ecosystem: judge(rules[ecosystem], context) for ecosystem in used}
-    return by_ecosystem(_companions(results, context.facts))
+    return _companions(by_ecosystem(results), results, context.facts)
 
 
-# The checks auxiliary code is asked (ground-truth rule 1); for every other check it is neither judged nor scored.
-FOR_AUXILIARY = frozenset(
-    {
-        "code-formatting",
-        "static-analysis",
-        "type-checking",
-        "compiler-warnings",
-        "warnings-as-errors",
-        "security-scanning",
-        "data-wellformed",
-    }
-)
+# The checks auxiliary code is asked (`policy/score.toml`); for every other check it is neither judged nor scored.
+FOR_AUXILIARY = frozenset(policy_tables.load("score")["tiers"]["auxiliary"]["checks"])
 
 
 class _NotForAuxiliary:
@@ -175,12 +230,9 @@ def _label(place: _Place, places: tuple[_Place, ...], auxiliary: _Auxiliary) -> 
     return _named(name, auxiliary.get(place, ()))
 
 
-def _named(name: str, auxiliary: tuple[str, ...]) -> str:
+def _named(name: str, auxiliary: tuple[str, ...] | None) -> str:
     """`Python (tests only)`: a name with its auxiliary label, if any."""
     return f"{name} ({auxiliary_label(auxiliary)})" if auxiliary else name
-
-
-_AUXILIARY_UNIT = "a warning, not a failure: {unit} is {role} code, not the product's"
 
 
 def auxiliary_unit_roles(facts: Facts) -> dict[str, str]:
@@ -191,12 +243,19 @@ def auxiliary_unit_roles(facts: Facts) -> dict[str, str]:
     return {unit.directory: unit.role for unit in units if unit.role in AUXILIARY_UNITS}
 
 
+# A result whose gate is in effect: a pass, or a warning short of the bar.
+_IN_EFFECT = (Status.PASS, Status.WARN)
+# The cause of code only runs after merge reach (`policy/causes.toml`).
+AFTER_MERGE_CAUSE = "after-merge"
+
+
 # `check` is only compared with the checks a schedule counts for: no other name changes what it does.
 def not_enforced(result: Result, answer: object, check: str = "") -> Result:  # pragma: no mutate
     """Add to a non-passing result the tools CI runs that cannot fail it, and those that check nothing.
 
-    Advisory tools (`continue-on-error`, `allow_failure`) turn a failure into a warning: half the gate (upstream
-    #282). Inert commands (`ruff check --version`, upstream #476) earn nothing.
+    Advisory tools (`continue-on-error`, `allow_failure`) leave a failure a failure, under the cause `cant-fail`; a
+    run only after merge, on a label or weaker warns (the ladder, docs/rules.md section 1). Inert commands (`ruff check
+    --version`, upstream #476) earn nothing.
     """
     if result.status is Status.PASS:
         return result
@@ -238,28 +297,41 @@ def _failed_advised(
 ) -> Result:
     """A failure whose tools run but cannot fail CI, placed on the ladder."""
     # The ladder: a run that cannot fail is nothing in effect, so the result stays a failure; a run only after merge
-    # is in effect but late, so it warns (rule 5), and fully counts where a schedule is accepted.
+    # is in effect but late, so it warns (docs/rules.md section 5), and fully counts where a schedule is accepted.
     if all(why.startswith(WEAKER) for _, why in advised):
-        # In effect, but weaker (an unmaintained tool, a run that corrects what it can): it warns.
-        tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
-        weaker = "; ".join(dict.fromkeys(why.removeprefix("it ") for _, why in advised))
-        message = f"{tools} runs, but {weaker}"
-        return replace(result, status=Status.WARN, message=message, held="weaker").with_details(*details)
+        return _weaker(result, advised, details)
     if all(why.startswith(AFTER_MERGE) for _, why in advised):
         return _after_merge(result, advised, details, check)
     if all(why.startswith((AFTER_MERGE, ON_LABEL)) for _, why in advised):
-        # A label a person adds runs it before merge, but only on the pull requests someone labels: short of the bar.
-        tool, why = next((tool, why) for tool, why in advised if why.startswith(ON_LABEL))
-        message = f"{tool} {why.removeprefix('it ')}, so it warns: a change nobody labels is not checked"
-        return replace(result, status=Status.WARN, message=message, held="label").with_details(
-            *details, *_automate(why)
-        )
-    # Detected but not automated: say what runs and why it cannot gate, not that nothing was found.
+        return _labelled(result, advised, details)
+    # Detected but not automated: say what runs and why it cannot gate, not that nothing was found. Run by hand or
+    # from local automation, it is on the by-hand rung; otherwise its exit status cannot fail CI.
     tool, why = advised[0]
+    cause = "by-hand" if why.startswith((BY_HAND, *_LOCAL_ONLY)) else "cant-fail"
     more = len(dict.fromkeys(name for name, _ in advised)) - 1
     said = why.removeprefix("it ") if why.startswith("it ") else f"cannot fail CI ({why})"
     message = f"{tool} {said}" + (f" (and {more} more run{'s' * (more > 1)} that cannot gate)" if more > 0 else "")
-    return replace(result, message=message).with_details(*details, *_automate(why))
+    return replace(result, message=message, causes=(cause,)).with_details(*details, *_automate(why))
+
+
+def _weaker(result: Result, advised: tuple[tuple[str, str], ...], details: tuple[str, ...]) -> Result:
+    """In effect, but weaker (an unmaintained tool, a run that corrects what it can): it warns, on the first's row."""
+    tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
+    weaker = "; ".join(dict.fromkeys(why.removeprefix("it ") for _, why in advised))
+    why = advised[0][1]
+    cause = next(row for weaker, row in WEAKER_CAUSES.items() if why.startswith(weaker))
+    return replace(result, status=Status.WARN, message=f"{tools} runs, but {weaker}", causes=(cause,)).with_details(
+        *details
+    )
+
+
+def _labelled(result: Result, advised: tuple[tuple[str, str], ...], details: tuple[str, ...]) -> Result:
+    """A label a person adds runs it before merge, but only on the pull requests someone labels: short of the bar."""
+    tool, why = next((tool, why) for tool, why in advised if why.startswith(ON_LABEL))
+    message = f"{tool} {why.removeprefix('it ')}, so it warns: a change nobody labels is not checked"
+    return replace(result, status=Status.WARN, message=message, causes=("labelled-pr",)).with_details(
+        *details, *_automate(why)
+    )
 
 
 def _after_merge(result: Result, advised: tuple[tuple[str, str], ...], details: tuple[str, ...], check: str) -> Result:
@@ -268,7 +340,7 @@ def _after_merge(result: Result, advised: tuple[tuple[str, str], ...], details: 
     if check in SCHEDULE_ACCEPTED:
         return Result.passed(f"{tools} runs after merge, which counts for this check", *details)
     message = f"{tools} runs only after merge"
-    return replace(result, status=Status.WARN, message=message, held="after-merge").with_details(*details)
+    return replace(result, status=Status.WARN, message=message, causes=(AFTER_MERGE_CAUSE,)).with_details(*details)
 
 
 def _advised(tool: str, why: str) -> str:
@@ -280,7 +352,9 @@ def _advised(tool: str, why: str) -> str:
     return _ADVISED.format(tool=tool, why=why)
 
 
-_LOCAL = ("it runs only from", "it runs only in a git hook", ON_LABEL)
+# Local automation: it runs only on developers' machines.
+_LOCAL_ONLY = ("it runs only from", "it runs only in a git hook")
+_LOCAL = (*_LOCAL_ONLY, ON_LABEL)
 
 
 def _automate(why: str) -> tuple[str, ...]:
@@ -289,7 +363,7 @@ def _automate(why: str) -> tuple[str, ...]:
     return tuple(found["hint"] for found in hints if found["contains"] in why)[:1]
 
 
-# Checks a scheduled run fully meets (ground-truth rule 5).
+# Checks a scheduled run fully meets (docs/rules.md section 5).
 SCHEDULE_ACCEPTED = frozenset({"fuzz-testing", "mutation-testing", "dependency-audit", "link-check"})
 
 
@@ -304,11 +378,13 @@ def _reached(result: Result, answer: UnitAnswer, *, allow_unknown: bool) -> Resu
     """A pass or warning whose tools reach only part of the code fills by that share and names missed folders
     (upstream #333). Unknown reach is an error unless `allow_unknown`, which counts it as reached."""
     gated, late = getattr(answer, "reach", None), getattr(answer, "late_reach", None)
-    if result.held == "after-merge":
+    if AFTER_MERGE_CAUSE in result.causes:
         gated = late  # nothing gates: the runs after merge are the strongest
-    if result.status not in FILLS or not isinstance(gated, Reach):
+    if result.status not in _IN_EFFECT or not isinstance(gated, Reach):
         return result
-    # The strongest tool wins, per file: code only runs after merge reach warns; code no run reaches fails.
+    # The strongest tool wins, per file: code only runs after merge reach warns; code no run reaches fails. Each part
+    # takes the lines its tools give (#937), from what the judge gave the code before its reach.
+    base = result.histogram
     found = late if hasattr(answer, "late_reach") else gated  # None: the runs after merge reach the rest
     language = answer.language
     missed = () if found is None else found.missed
@@ -316,11 +392,39 @@ def _reached(result: Result, answer: UnitAnswer, *, allow_unknown: bool) -> Resu
     said = _said(missed, late_only, gated.lines, language)
     unread = tuple(_lines(_UNREAD, place, lines, gated.lines, language) for place, lines in gated.unread)
     if unread and not allow_unknown:
-        return unknown(f"what its runs reach of the {language} code", gated.reasons, *unread, *said)
+        if not missed:
+            return unknown(f"what its runs reach of the {language} code", gated.reasons, *unread, *said)
+        # Code no run reaches fails, whatever else is unread (docs/rules.md section 1, rule 1); it says why.
+        said = (*(reworded(f"{UNREAD}{why}", why) for why in gated.reasons), *unread, *said)
+        unread = ()
     result = replace(result.with_details(*said, *unread), share=gated.share)
     if found is None or not missed:
-        return _late_only(result, late_only)
-    return _unreached(result, missed, gated.share, found.share)
+        return _late_lifted(result, base, late_only, answer, allow_unknown=allow_unknown)
+    return _unreached(result, base, missed, gated.share, found.share)
+
+
+def _late_lifted(
+    result: Result, base: Histogram, late_only: tuple[tuple[str, int], ...], answer: UnitAnswer, *, allow_unknown: bool
+) -> Result:
+    """`result`, warning where only runs after merge reach the code `late_only` names: unknown where a job not read may
+    gate it before merge (docs/rules.md section 1, rule 2)."""
+    late = _late_only(result, base, late_only)
+    if late is result:
+        return result
+    asks = f"whether a run before merge reaches the {answer.language} code"
+    return lifted(late, getattr(answer, "unknowns", ()), asks, allow_unknown=allow_unknown)
+
+
+def _unsettled(result: Result, answer: UnitAnswer, *, allow_unknown: bool) -> Result:
+    """A pass or warning resting on settings not read: whether it holds is unknown, keeping what it found as its
+    floor (docs/rules.md section 1, rule 3)."""
+    if result.status not in _IN_EFFECT or allow_unknown or not isinstance(answer, UnreadSettings):
+        return result
+    if not (unread := answer.unread_settings()):
+        return result
+    asked = f"{result.message}, but whether its settings leave it in effect"
+    found = unknown(asked, unread, *result.details, because="a setting is not read")
+    return replace(found, floor=result.fill, share=result.share)
 
 
 def _only_late(gated: tuple[tuple[str, int], ...], missed: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:
@@ -333,24 +437,31 @@ def _only_late(gated: tuple[tuple[str, int], ...], missed: tuple[tuple[str, int]
     return tuple((place, lines) for place, lines in rest if lines)
 
 
-def _late_only(result: Result, late_only: tuple[tuple[str, int], ...]) -> Result:
-    """The result, warned when some code is reached only after merge."""
+def _late_only(result: Result, base: Histogram, late_only: tuple[tuple[str, int], ...]) -> Result:
+    """The result, warned when some code is reached only after merge: the code gated before merge keeps its lines
+    (`base`), the rest takes after merge's cause beside them (#930, #937)."""
     if not late_only:
         return result
     places = ", ".join(place for place, _ in late_only)
     message = f"{result.message}, but only after merge on {places}"
-    return replace(result, status=Status.WARN, message=message, share=1.0, held="after-merge")
+    causes = tuple(dict.fromkeys((AFTER_MERGE_CAUSE, *result.causes)))
+    lines = merged(scaled(base, result.share), scaled(adding(base, AFTER_MERGE_CAUSE), 1.0 - result.share))
+    return relined(result, lines, status=Status.WARN, message=message, causes=causes)
 
 
-def _unreached(result: Result, missed: tuple[tuple[str, int], ...], share: float, late_share: float) -> Result:
-    """The result failed for code no run reaches, keeping the credit for what the runs reach."""
-    credit = FILLS[result.status] * share + FILLS[Status.WARN] * (late_share - share)
+def _unreached(
+    result: Result, base: Histogram, missed: tuple[tuple[str, int], ...], share: float, late_share: float
+) -> Result:
+    """The result failed for code no run reaches, keeping the lines of what the runs reach (#937): code gated before
+    merge keeps its own (`base`), code only runs after merge reach takes after merge's beside them."""
     # Code no run reaches fails, whether it is a unit of its own or a folder in one (ground-truth rule, 2026-12-08):
     # the slot keeps what the runs reach, as if the missed code were a failing unit beside it.
     where = "on none of this code" if late_share <= 0 else "not on all the code"
     reach_it = f"make its runs reach {', '.join(place for place, _ in missed)} too"
-    failed = replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=credit)
-    return failed.with_details(reach_it)
+    late = scaled(adding(base, AFTER_MERGE_CAUSE), late_share - share)
+    lines = merged(scaled(base, share), late, ((("absent",), 1.0 - late_share),))
+    message = f"{result.message}, but {where}"
+    return relined(result, lines, status=Status.FAIL, message=message, causes=()).with_details(reach_it)
 
 
 def _said(
@@ -376,9 +487,13 @@ def _found[A: UnitAnswer](
     languages: frozenset[str], context: Context, answers: Callable[[str, Facts], LanguageAnswers[A]]
 ) -> _Found[A]:
     found: _Found[A] = []
+    # A unit of tests or templates is auxiliary code as a whole (docs/rules.md section 3).
+    roles = {unit: (implied(role),) for unit, role in auxiliary_unit_roles(context.facts).items()}
     for language in sorted(languages & context.structure.languages_and_formats):
         answered = answers(language, context.facts)
-        found += [(answer, answered.auxiliary.get(answer.unit, ())) for answer in answered.units]
+        found += [
+            (answer, answered.auxiliary.get(answer.unit) or roles.get(answer.unit) or ()) for answer in answered.units
+        ]
     return found
 
 
@@ -387,12 +502,12 @@ def judged[A: UnitAnswer](
     context: Context,
     answers: Callable[[str, Facts], LanguageAnswers[A]],
     judge: Judge[A],
-    check: str = "",
+    check: str,
 ) -> Result:
     """The policy's judgement of each of `languages` in each unit; one result when they agree.
 
-    A language the practice skips (C in a C++ project) is left out beside judged ones. Failures of auxiliary code are
-    warnings, labelled. Places get their ecosystem names from `by_ecosystem`.
+    A language the practice skips (C in a C++ project) is left out beside judged ones. Auxiliary code is
+    labelled; its FAIL is a FAIL. Places get their ecosystem names from `by_ecosystem`.
     """
     found = _found(languages, context, answers)
     auxiliary: _Auxiliary = {(answer.language, answer.unit): named for answer, named in found if named}
@@ -401,28 +516,82 @@ def judged[A: UnitAnswer](
     merged, named_merged = _merged(results, auxiliary)
     folded = combined(merged, label=lambda place, kept: _label(place, kept, named_merged), none=none)
     units = dict.fromkeys(unit for _, unit in results)
-    return replace(folded, places=tuple(_placed(unit, results, found, auxiliary) for unit in units))
+    return replace(
+        folded,
+        places=tuple(place for unit in units for place in _placed(unit, results, found, auxiliary, context.facts)),
+    )
 
 
 def _results[A: UnitAnswer](found: _Found[A], context: Context, judge: Judge[A], check: str) -> dict[_Place, Result]:
-    """Each answer's judgement, with its reach, breaches and auxiliary warnings, by place."""
+    """Each answer's judgement, with its reach and breaches, by place."""
     results: dict[_Place, Result] = {}
-    roles = auxiliary_unit_roles(context.facts)
     allow_unknown = context.options.allow_unknown
-    for answer, named in found:
+    for answer, _ in found:
+        skipped = _skipped(answer, context.facts, check)
+        if skipped and not product_files(answer.language, answer.unit, context.facts, check):
+            results[(answer.language, answer.unit)] = Result.skipped(*skipped)
+            continue
         result = _reached(
             not_enforced(judge(answer, allow_unknown=allow_unknown), answer, check),
             answer,
             allow_unknown=allow_unknown,
-        )
+        ).with_details(*skipped)
+        result = _unsettled(result, answer, allow_unknown=allow_unknown)
         judged = result.status
         result = breached(result, context.facts, answer.language, answer.unit, check, _tools_ran(answer))
-        result = _compiled(result, judged, answer, context, check)
-        if (role := roles.get(answer.unit)) and not named:
-            result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
-        # Auxiliary code failures are warnings; the label says why (upstream #549).
-        results[(answer.language, answer.unit)] = _warned(result) if named else result
+        # The files a suppression breaches: their lines are lost already, and no later step counts them again.
+        lost_ = breaching_files(
+            context.facts,
+            answer.language,
+            answer.unit,
+            check,
+            # For the practices and compiled checks it serves, the tools run wherever the code is built: what ran is
+            # passed, never needed.
+            _tools_ran(answer),  # pragma: no mutate
+        )
+        result, unset = _set_on_part(result, judged, answer, context.facts, lost_)
+        results[(answer.language, answer.unit)] = _compiled(result, judged, answer, context, check, lost_ | unset)
     return results
+
+
+def _skipped(answer: UnitAnswer, facts: Facts, check: str) -> tuple[str, ...]:
+    """What `check` skips of the answer's code (`policy/skipped_files.toml`, docs/rules.md section 4), by kind: why,
+    and its files and lines."""
+    by_kind: dict[str, list[SourceFile]] = {}
+    for source in skipped_files(answer.language, answer.unit, facts, check):
+        by_kind.setdefault(skipped_kind(source.path, facts), []).append(source)
+    return tuple(
+        f"{skipped_why(kind)}: {files(sorted(source.path for source in found))} "
+        f"({counted(sum(source.lines for source in found), 'line')}) not asked"
+        for kind, found in by_kind.items()
+    )
+
+
+_UNSET = "apply the setting to every target compiling them (docs/reading.md)"
+
+
+def _set_on_part(
+    result: Result, judged: Status, answer: UnitAnswer, facts: Facts, lost_: frozenset[str]
+) -> tuple[Result, frozenset[str]]:
+    """A pass or warning that fails for the files a target compiles without the setting it found (#938): their lines
+    are absent, the rest keep theirs; with those files, which no later step counts again. Files `lost_` already are
+    not counted."""
+    # Only practices scope their settings by target (`PracticeAnswer.unset`); tool runs miss those files by reach.
+    files = frozenset(getattr(answer, "unset", ()))
+    if judged not in (Status.PASS, Status.WARN) or not files:
+        return result, frozenset()
+    sources = [source for source in product_files(answer.language, answer.unit, facts) if source.path not in lost_]
+    missing = [source for source in sources if source.path in files]
+    if not (without := sum(source.lines for source in missing)):
+        return result, frozenset()
+    kept = 1 - without / sum(source.lines for source in sources)
+    joined = " and" if result.status is Status.FAIL else ", but"
+    paths = sorted(source.path for source in missing)
+    more = len(paths) - _FILES_SHOWN
+    said = (*paths[:_FILES_SHOWN], *([f"and {more} more"] if more > 0 else ()))
+    message = f"{result.message}{joined} a target compiles {counted(len(paths), 'file')} without the setting"
+    failed = relined(result, lost(result.histogram, kept), status=Status.FAIL, message=message, causes=())
+    return failed.with_details(*said, _UNSET), frozenset(paths)
 
 
 _FILES_SHOWN = 5
@@ -430,15 +599,17 @@ _COMPILE = "compile each in a CI build, or remove it"
 _LIST = "list each target's sources by name, or compile each file in a CI build"
 
 
-def _compiled(result: Result, judged: Status, answer: UnitAnswer, context: Context, check: str) -> Result:
-    """A check of what the build compiles (`policy/compiled_sources.toml`) that was `judged` a pass or warning,
+def _compiled(
+    result: Result, judged: Status, answer: UnitAnswer, context: Context, check: str, lost_: frozenset[str]
+) -> Result:
+    """A check of what the build compiles (`policy/compiled_sources.toml`) that was `judged` a pass, warning or unknown,
     failed for the product files no CI build compiles (#717), beside any suppression that failed it already; the
     slot keeps the share of the lines a build may compile. Where a target's sources were not all read, whether they
-    are compiled is unknown: an error, unless unknowns are allowed."""
-    if judged not in FILLS or check not in policy_tables.load("compiled_sources")["checks"]:
+    are compiled is unknown: an error, unless unknowns are allowed. Files `lost_` already are not counted."""
+    if judged in (Status.FAIL, Status.SKIP) or check not in policy_tables.load("compiled_sources")["checks"]:
         return result
-    found = uncompiled(answer.language, answer.unit, context.facts)
-    if found is None or (found.unread and context.options.allow_unknown):
+    found = uncompiled(answer.language, answer.unit, context.facts, lost=lost_)
+    if found is None or (found.unread and (context.options.allow_unknown or judged is Status.UNKNOWN)):
         return result
     more = len(found.files) - _FILES_SHOWN
     said = (*found.files[:_FILES_SHOWN], *([f"and {more} more"] if more > 0 else ()))
@@ -447,8 +618,8 @@ def _compiled(result: Result, judged: Status, answer: UnitAnswer, context: Conte
     if found.unread:
         return _not_known(result, f"{joined} whether a CI build compiles {files}", found.unread, said)
     message = f"{result.message}{joined} no CI build compiles {files}"
-    failed = replace(result, status=Status.FAIL, message=message, floor=FILLS[judged] * found.compiled)
-    return failed.with_details(*said, _COMPILE)
+    kept = lost(result.histogram, found.compiled)  # the lines no build compiles are absent; the rest keep theirs (#937)
+    return relined(result, kept, status=Status.FAIL, message=message, causes=()).with_details(*said, _COMPILE)
 
 
 def _not_known(result: Result, question: str, targets: tuple[str, ...], said: tuple[str, ...]) -> Result:
@@ -479,22 +650,70 @@ def _tools_ran(answer: object) -> tuple[str, ...]:
 
 
 def _placed[A: UnitAnswer](
-    unit: str, results: Mapping[_Place, Result], found: _Found[A], auxiliary: _Auxiliary
-) -> Placed:
-    """One unit's result across its languages, with the tools that ran and any auxiliary names."""
+    unit: str, results: Mapping[_Place, Result], found: _Found[A], auxiliary: _Auxiliary, facts: Facts
+) -> tuple[Placed, ...]:
+    """One unit's results: a place for its product languages and one for its auxiliary ones, each with the tools that
+    ran; the auxiliary place carries the names, so it weighs half and `--require-tier core` leaves it out."""
     here = {language: result for (language, where), result in results.items() if where == unit}
-    # The place is auxiliary only when all its languages are; otherwise each language says so itself.
-    every = all(auxiliary.get((language, unit)) for language in here)
-    named = (
-        sorted({name for (_, where), found_ in auxiliary.items() if where == unit for name in found_}) if every else []
+    product = {language: result for language, result in here.items() if not auxiliary.get((language, unit))}
+    others = {language: result for language, result in here.items() if language not in product}
+    named = tuple(sorted({name for language in others for name in auxiliary[(language, unit)]}))
+    groups = _parts([(group, names) for group, names in ((product, ()), (others, named)) if group], unit, facts)
+    return tuple(
+        Placed(
+            ecosystem="",
+            unit=unit,
+            result=combined(
+                group,
+                label=lambda language, _: _named(language, auxiliary.get((language, unit))),
+                none="",  # pragma: no mutate (only a group with languages is placed)
+                weights=_lines_of(group, unit, facts),
+            ),
+            tools=_tools_of(found, unit, group),
+            auxiliary=names,
+            part=part,
+        )
+        for group, names, part in groups
     )
-    return Placed(
-        ecosystem="",
-        unit=unit,
-        result=combined(here, label=lambda language, _: _named(language, auxiliary.get((language, unit), ())), none=""),
-        tools=tuple(dict.fromkeys(tool for answer, _ in found if answer.unit == unit for tool in _tools_ran(answer))),
-        auxiliary=tuple(named),
+
+
+def _parts(
+    groups: list[tuple[dict[str, Result], tuple[str, ...]]], unit: str, facts: Facts
+) -> list[tuple[dict[str, Result], tuple[str, ...], float]]:
+    """Each group with its names and its share of its languages' product lines in the unit, so that a unit split into
+    product and auxiliary code weighs no more than whole; with no lines, the product code takes it all."""
+    if len(groups) == 1:
+        return [(*groups[0], 1.0)]
+    counted = [
+        (group, names, sum(_product_lines(language, unit, facts) for language in group)) for group, names in groups
+    ]
+    total = sum(count for _, _, count in counted)
+    # With no lines, the product code (no names) takes it all.
+    return [(group, names, count / total if total else float(not names)) for group, names, count in counted]
+
+
+def _tools_of[A: UnitAnswer](found: _Found[A], unit: str, languages: Collection[str]) -> tuple[str, ...]:
+    """The tools that ran on these languages of the unit, each once."""
+    return tuple(
+        dict.fromkeys(
+            tool
+            for answer, _ in found
+            if answer.unit == unit and answer.language in languages
+            for tool in _tools_ran(answer)
+        )
     )
+
+
+def _lines_of(languages: Collection[str], unit: str, facts: Facts) -> dict[str, float] | None:
+    """Each language's product lines in the unit, to weigh it when several are folded; none for one language."""
+    if len(languages) < 2:
+        return None
+    return {language: _product_lines(language, unit, facts) for language in languages}
+
+
+def _product_lines(language: str, unit: str, facts: Facts) -> int:
+    """The product lines of `language` in the unit."""
+    return sum(source.lines for source in product_files(language, unit, facts))
 
 
 def _asked[A: UnitAnswer](

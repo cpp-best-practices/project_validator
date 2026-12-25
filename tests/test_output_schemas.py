@@ -23,19 +23,19 @@ from project_validator.core import Status
 from project_validator.losses import CAUSES
 from project_validator.questions import Answer
 from project_validator.score import AUXILIARY, CORE, PROJECT
-from tests.support import FIXTURES
+from tests.support import FIXTURES, earlier_score
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 # Each format's version and its schema's SHA-256 (canonical JSON). Changing a schema changes the format: bump its
 # version in `JSON_FORMATS`, note it in the changelog, then update the pin.
 PINNED = {
-    "results": ("7", "739ab0c1596d99c60cb8c0c1feef4be2402d72e233b9d2564923473c8ce81c78"),
-    "facts": ("2", "928d3804d0a423d6d69a64684f6abd08117c6c77241965c81c78654c430958c5"),
-    "answers": ("1", "0a032baaab037138811c2cdde62900f569f4aadea4caad683aa2895be8c9d339"),
-    "map": ("1", "c1588797dfa19634a7845bce0381c8e2c7bc6893231457f8e52a5a5305f89d0c"),
-    "checks": ("1", "dcb4c8c81229d5c1d20781bfff92fd9e97052e4a746630bc61de37f0fdebb82e"),
-    "support-matrix": ("1", "477a859cc2782c431461c2a37e095839862ccef5926943371701447238cdd8c1"),
-    "project-reports": ("1", "9622ebcca5bfe233f0a8e9195dd21f782ba971a44ed53e1cb279524aeb4e6a13"),
+    "results": ("10", "409ba0952bc2e043cc206dc9cb129678da0233e89d33788318d0631e0883c8f3"),
+    "facts": ("2", "28549fddb154a1fc97d6b0154f2f950d32f266bb8ed587209bc382c27a055b20"),
+    "answers": ("1", "791b8d4427d4456928ad915babf68813cbd7494d161def5b22ec07e47a63ddd1"),
+    "map": ("1", "76e9aef1fb4149d7cd6ddbd086d20a8c6a4ae3a154067ecbc1fe5c15fadab21e"),
+    "checks": ("1", "c361b310b62052d351153e8482177555df2c1ed1a8b406d75e781790f36f9ac5"),
+    "support-matrix": ("1", "4c8230e4cb8bd63b2a07d0bba50ac8af969c9ea3b4ddb9f57f02aaf16ffeffe2"),
+    "project-reports": ("1", "d227659d641b1e47902a02c54b60982e28c588ad7020d53dfef3488d7464bf12"),
 }
 # Per snapshot file: the definition it follows, and whether it holds one item per key (results, by check).
 SNAPSHOT_PARTS = {
@@ -70,7 +70,9 @@ def _stdout(*arguments: str) -> Any:
 
 
 def _digest(name: str) -> str:
-    return hashlib.sha256(json.dumps(schemas.schema(name), sort_keys=True).encode()).hexdigest()
+    """The schema's content: its `$id`, the address it is published at, is no part of the document's shape (#955)."""
+    content = {key: value for key, value in schemas.schema(name).items() if key != "$id"}
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
 class SchemaTests(unittest.TestCase):
@@ -110,7 +112,7 @@ class SchemaTests(unittest.TestCase):
     def test_a_status_outside_the_enum_is_refused(self) -> None:
         verdict = {"status": "MAYBE", "message": "", "details": []}
         errors = schema_errors(verdict, "results", "snapshot-result")
-        self.assertIn("status: 'MAYBE' is not one of ['PASS', 'WARN', 'FAIL', 'ERROR', 'SKIP']", errors)
+        self.assertIn("status: 'MAYBE' is not one of ['PASS', 'WARN', 'FAIL', 'UNKNOWN', 'SKIP']", errors)
 
 
 class SnapshotSchemaTests(unittest.TestCase):
@@ -151,10 +153,8 @@ class FreshOutputSchemaTests(unittest.TestCase):
                 assert_conforms(self, _stdout(*arguments), name)
 
     def test_a_comparison_follows_the_schema(self) -> None:
-        before = _stdout("--format", "json", "--score", str(FIXTURES / "bare_python"))
         with tempfile.TemporaryDirectory() as directory:
-            earlier = Path(directory) / "before.json"
-            earlier.write_text(json.dumps(before), encoding="utf-8")
+            earlier = earlier_score(directory, str(FIXTURES / "bare_python"))
             after = _stdout(
                 "--format", "json", "--score", "--compare", str(earlier), str(FIXTURES / "well_configured_python")
             )

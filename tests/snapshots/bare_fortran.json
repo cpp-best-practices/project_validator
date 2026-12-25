@@ -97,7 +97,9 @@
             "committed": [
               "app.mod"
             ],
+            "inside": 1,
             "language": "Fortran",
+            "tracked": 5,
             "unit": "."
           }
         ]
@@ -359,8 +361,7 @@
             "known": {
               "fprettify": {
                 "can": {
-                  "apply": "fprettify --recursive .",
-                  "check": "fprettify --diff --recursive ."
+                  "apply": "fprettify --recursive ., with the job failing on git diff --exit-code"
                 },
                 "needs_definition": false,
                 "required": false
@@ -866,7 +867,7 @@
     },
     "code-formatting": {
       "details": [
-        "consider a CI job that runs fprettify --diff --recursive ."
+        "consider a CI job that runs fprettify --recursive ., with the job failing on git diff --exit-code"
       ],
       "message": "CI never runs fprettify; its formatting is not enforced",
       "status": "FAIL"
@@ -1054,14 +1055,6 @@
         "consider running fortitude check in CI"
       ],
       "message": "no static analyzer runs",
-      "status": "FAIL"
-    },
-    "status-badges": {
-      "details": [
-        "add a CI status badge, e.g. ![ci](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)",
-        "add a quality badge: coverage (Codecov, Coveralls) or analysis (SonarCloud, Codacy, OpenSSF Scorecard)"
-      ],
-      "message": "no README",
       "status": "FAIL"
     },
     "tests-run": {

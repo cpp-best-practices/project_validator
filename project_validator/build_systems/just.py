@@ -8,13 +8,19 @@ backticks) or an undefined recipe is unknown.
 
 from __future__ import annotations
 
-import posixpath
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
+from project_validator.build_systems.task_runners import (
+    JUST_INTERPOLATION,
+    dependencies_first,
+    interpolated,
+    nearest_up,
+)
 from project_validator.core import Context
-from project_validator.facts import Command, Origin, Unknown
+from project_validator.facts import Command, Origin, Unknown, resolved
+from project_validator.facts.arguments import program
 from project_validator.facts.expansion import CommandExpander, Expansion, Script, found_at, inside, joined
 
 JUSTFILES = ("justfile", "Justfile", ".justfile", "JUSTFILE")
@@ -23,7 +29,6 @@ _ASSIGNMENT = re.compile(r"^(?:export\s+)?(?P<name>[A-Za-z_][\w-]*)\s*:=\s*(?P<v
 _STRING = re.compile(r"""^(?:"(?P<double>[^"\\]*)"|'(?P<single>[^']*)')\s*(?:#.*)?$""")
 # A variable the command line sets: `just gallery_dir=docs gallery`.
 _OVERRIDE = re.compile(r"[A-Za-z_][\w-]*=.*")
-_INTERPOLATION = re.compile(r"\{\{\s*(?P<expression>[^{}]*?)\s*\}\}")
 _SHELLS = re.compile(r"^#!\s*(?:/usr)?/bin/(?:env\s+)?(?:ba|z|da)?sh\b")
 # Options that print rather than run (`just --list`), and those taking a value.
 _INFORMATION = frozenset({"-l", "--list", "--summary", "--dump", "--evaluate", "--show", "-s", "--choose", "--fmt"})
@@ -92,22 +97,6 @@ def parse_justfile(text: str) -> Justfile:
     return justfile
 
 
-def _interpolated(text: str, values: dict[str, str | None]) -> str | None:
-    """`text` with each `{{name}}` replaced; None when one is computed or unset."""
-    missing = False
-
-    def value(match: re.Match[str]) -> str:
-        nonlocal missing
-        found = values.get(match["expression"])
-        if found is None:
-            missing = True
-            return ""
-        return found
-
-    replaced = _INTERPOLATION.sub(value, text)
-    return None if missing else replaced
-
-
 def _body(recipe: Recipe, name: str, path: str, values: dict[str, str | None]) -> Iterator[Script | Unknown]:
     lines = recipe.body
     if lines and lines[0][1].startswith("#!"):
@@ -117,7 +106,7 @@ def _body(recipe: Recipe, name: str, path: str, values: dict[str, str | None]) -
             return
         lines = lines[1:]
     for number, line in lines:
-        text = _interpolated(line, values)
+        text = interpolated(line, values, JUST_INTERPOLATION)
         if text is None:
             reason = f"{line!r} interpolates a value computed when just runs"
             yield Unknown(origin=Origin(path=path, at=(name, number)), subject=f"the just recipe {name}", reason=reason)
@@ -140,14 +129,21 @@ def _bound(recipe: Recipe, arguments: list[str]) -> dict[str, str | None]:
 def _run(
     justfile: Justfile, path: str, name: str, arguments: list[str], visited: set[str]
 ) -> Iterator[Script | Unknown]:
-    if name in visited:
-        return
-    visited.add(name)
-    recipe = justfile.recipes[name]
-    for dependency in recipe.dependencies:
-        if dependency in justfile.recipes:
-            yield from _run(justfile, path, dependency, [], visited)
-    yield from _body(recipe, name, path, {**justfile.variables, **_bound(recipe, arguments)})
+    """A recipe, after its dependencies, each once in the run."""
+
+    def body(name: str, arguments: list[str]) -> Iterator[Script | Unknown]:
+        recipe = justfile.recipes[name]
+        return _body(recipe, name, path, {**justfile.variables, **_bound(recipe, arguments)})
+
+    recipes = justfile.recipes
+    return dependencies_first(
+        name,
+        arguments,
+        known=recipes,
+        dependencies=lambda found: recipes[found].dependencies,
+        run=body,
+        visited=visited,
+    )
 
 
 def _invocations(justfile: Justfile, words: list[str]) -> Iterator[tuple[str, list[str]]]:
@@ -163,19 +159,16 @@ def _invocations(justfile: Justfile, words: list[str]) -> Iterator[tuple[str, li
         rest = rest[count:]
 
 
+def _working_directory(command: Command, options: dict[str, str]) -> str:
+    """Where just runs: `-d` from where the command runs."""
+    return joined(command.directory, options.get("-d") or options.get("--working-directory") or ".")
+
+
 def _justfile(context: Context, command: Command, options: dict[str, str]) -> str | None:
     """The named justfile, else the nearest one up from where just runs, inside the project."""
-    directory = posixpath.normpath(
-        joined(command.directory, options.get("-d") or options.get("--working-directory") or ".")
-    )
     if named := options.get("-f") or options.get("--justfile"):
         return found_at(context, command.directory, [named])
-    while True:
-        if (found := found_at(context, None if directory == "." else directory, JUSTFILES)) is not None:
-            return found
-        if directory in ("", "."):
-            return None
-        directory = posixpath.dirname(directory) or "."
+    return nearest_up(context, _working_directory(command, options), JUSTFILES)
 
 
 def _words(argv: tuple[str, ...]) -> tuple[list[str], dict[str, str], bool]:
@@ -187,7 +180,9 @@ def _words(argv: tuple[str, ...]) -> tuple[list[str], dict[str, str], bool]:
         if word in _INFORMATION:
             return [], {}, True
         if name in _WITH_VALUES:
-            options[name] = value if equals else next(arguments, "")
+            options[name] = (
+                value if equals else next(arguments, "")  # pragma: no mutate (a missing value reads as none)
+            )
         elif word == "--set":
             name, value = next(arguments, ""), next(arguments, "")
             words.insert(0, f"{name}={value}")
@@ -197,11 +192,12 @@ def _words(argv: tuple[str, ...]) -> tuple[list[str], dict[str, str], bool]:
 
 
 def _just_recipes(command: Command, context: Context) -> Iterator[Expansion] | None:
-    if not command.argv or command.argv[0] != "just":
+    argv = resolved(command)
+    if not argv or program(argv) != "just":
         return None
-    words, options, printing = _words(command.argv)
-    if printing or not inside(context, command.directory):
-        return None if not printing else iter(())
+    words, options, printing = _words(argv)
+    if printing or not inside(context, _working_directory(command, options)):
+        return None  # a listing, or another checkout's justfile (#957)
     if (path := _justfile(context, command, options)) is None:
         return iter((Unknown(origin=command.origin, subject="the justfile", reason="none is found where just runs"),))
     justfile = parse_justfile(context.project.read_text(path))

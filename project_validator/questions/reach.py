@@ -2,7 +2,8 @@
 
 A run reaches the paths its command names, or its whole scope when it names none. Tests, tooling, examples, build
 files written in a language (Package.swift), tools' configuration and outside generators' output do not count. Code
-only runs with unknown files (`ruff check $CHANGED_FILES`) could reach has unknown reach.
+only runs with unknown files (`ruff check $CHANGED_FILES`) could reach has unknown reach. A check may skip some kinds of
+files (`policy/skipped_files.toml`): told which check asks, the selection leaves them out for that check only.
 """
 
 from __future__ import annotations
@@ -10,12 +11,16 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
+from itertools import chain
 from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.ecosystems import formats
 from project_validator.facts import Facts
 from project_validator.facts.analysis import ANALYSIS, TYPE_CHECK
 from project_validator.facts.formatting import FORMAT
+from project_validator.facts.paths import directory_of
+from project_validator.facts.skipped import SkippableFile
 from project_validator.facts.structure import BuildFile, SourceFile, Unit
 from project_validator.facts.tools import ToolRun, owner
 
@@ -35,7 +40,7 @@ class Reach:
     reasons: tuple[str, ...] = ()
 
 
-# Roles that are not product code (rule 1): tests, CI folders, vendored code and templates.
+# Roles that are not product code (docs/rules.md section 3): tests, CI folders, vendored code and templates.
 _NOT_PRODUCT = frozenset({"test", "vendored", "template"})
 
 # Tools' configuration written in the language (vitest.config.ts, .prettierrc.cjs): not product code.
@@ -58,20 +63,56 @@ def _place(path: str, unit: str) -> str:
     )
 
 
-def product_files(language: str, unit: str, facts: Facts) -> list[SourceFile]:
-    """The unit's product files of `language`, without build files, tools' configuration or generated files."""
-    units = tuple(found.directory for found in facts.of(Unit)) or (".",)
+_SKIPPED = policy_tables.load("skipped_files")
+
+
+def skipped_kind(path: str, facts: Facts) -> str:
+    """The kind of file `path` is among those some check skips (`policy/skipped_files.toml`), by its name or as an
+    ecosystem found it (`SkippableFile`), or ""."""
+    name = PurePosixPath(path).name
+    named = (
+        kind
+        for kind, found in _SKIPPED["kinds"].items()
+        if any(fnmatchcase(name, each) for each in found.get("names", ()))
+    )
+    found = (skippable.kind for skippable in facts.of(SkippableFile) if skippable.origin.path == path)
+    return next(chain(named, found), "")
+
+
+def skipped_why(kind: str) -> str:
+    """Why a check skips files of `kind`."""
+    return str(_SKIPPED["kinds"][kind]["why"])
+
+
+def skips(check: str | None) -> frozenset[str]:
+    """The kinds of files `check` skips; none for None (no check asking) and the checks the table does not name."""
+    return frozenset(_SKIPPED["checks"].get(check, ()))
+
+
+def skipped_files(language: str, unit: str, facts: Facts, check: str) -> list[SourceFile]:
+    """The unit's product files of `language` that `check` skips."""
+    kinds = skips(check)
+    return [source for source in product_files(language, unit, facts) if skipped_kind(source.path, facts) in kinds]
+
+
+def product_files(language: str, unit: str | None, facts: Facts, check: str | None = None) -> list[SourceFile]:
+    """The unit's product files of `language` (every unit's for None), without build files, tools' configuration or
+    generated files, nor the files `check` skips (`skips`)."""
+    # Without units, `owner` makes the root the one.
+    units = tuple(found.directory for found in facts.of(Unit))
+    kinds = skips(check)
     # A format's files may be build files (CMakeLists.txt): they are its code.
     builds = {found.origin.path for found in facts.of(BuildFile)} if language not in formats() else set()
     return [
         source
         for source in facts.of(SourceFile)
         if source.language == language
-        and source.role not in _NOT_PRODUCT  # rule 1: examples, docs, tooling and benchmarks are product
+        and source.role not in _NOT_PRODUCT  # examples, docs, tooling and benchmarks are product (rules section 3)
         and source.path not in builds
         and not _configuration(source.path)
         and not source.generator  # outside generators' output is not the project's to check
-        and owner(str(PurePosixPath(source.path).parent), units) == unit
+        and (unit is None or owner(directory_of(source.path), units) == unit)
+        and not (kinds and skipped_kind(source.path, facts) in kinds)
     ]
 
 
@@ -79,11 +120,12 @@ def product_files(language: str, unit: str, facts: Facts) -> list[SourceFile]:
 _REACHED, _UNREAD, _MISSED = "reached", "unread", "missed"
 
 
-def reach(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> Reach | None:
-    """What `runs` reach of `language`'s product code in `unit`; None when they reach all of it (or it has no lines)."""
+def reach(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun], check: str | None = None) -> Reach | None:
+    """What `runs` reach of `language`'s product code in `unit` (without the files `check` skips); None when they
+    reach all of it (or it has no lines)."""
     runs = tuple(runs)
     known = [run for run in runs if not run.unread]
-    files = product_files(language, unit, facts)
+    files = product_files(language, unit, facts, check)
     total = sum(source.lines for source in files)
     how = {source.path: _REACHED for source in files}
     reasons: dict[str, None] = {}
@@ -174,4 +216,15 @@ def _how_far(tool: str, sources: list[SourceFile], runs: tuple[ToolRun, ...]) ->
     return "unknown" if unread else "none"
 
 
-__all__ = ["PATHED", "FolderReach", "Reach", "folders", "reach"]
+__all__ = [
+    "PATHED",
+    "FolderReach",
+    "Reach",
+    "folders",
+    "product_files",
+    "reach",
+    "skipped_files",
+    "skipped_kind",
+    "skipped_why",
+    "skips",
+]

@@ -20,6 +20,7 @@ from dataclasses import dataclass, replace
 
 from project_validator import policy_tables
 from project_validator.ci import CiProvider, Load, ci_linter, strings
+from project_validator.ci.merge_timing import one_branch, regex_takes_work_branch, timing
 from project_validator.facts import CiJob, Fact, Origin, Unknown
 from project_validator.facts.exit_status import STRICT, Shell, shell_of
 from project_validator.facts.expansion import advised, script_facts
@@ -28,6 +29,7 @@ from project_validator.facts.tools import starts
 from project_validator.facts.updates import CIRCLECI_ORBS, Reused
 from project_validator.platforms import detect_operating_systems
 from project_validator.text import pattern
+from project_validator.yaml_support import items, scalar
 
 type _Path = tuple[str | int, ...]
 
@@ -44,10 +46,6 @@ _PARAMETER = re.compile(r"<<\s*(pipeline\.)?parameters\.([\w-]+)\s*>>")
 _KNOWN_ORBS: Mapping[str, object] = policy_tables.load("circleci_orbs")["orbs"]
 # The kinds of part an orb defines.
 _ORB_PARTS = ("commands", "executors", "jobs")
-
-
-def _text(value: object) -> str:
-    return str(value).lower() if isinstance(value, bool) else str(value)
 
 
 def _defaults(definition: Mapping[str, object]) -> dict[str, object]:
@@ -83,7 +81,7 @@ class _Scope:
         return values.get(match[2], match[0])
 
     def _value(self, match: re.Match[str]) -> str:
-        return _text(self._found(match))
+        return scalar(self._found(match))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -257,7 +255,7 @@ def _holds(condition: object) -> bool | None:
         return _operation(condition)
     if isinstance(condition, list):
         return None
-    text = "" if condition is None else _text(condition)
+    text = "" if condition is None else scalar(condition)
     return None if "<<" in text else text not in ("", "false", "0")
 
 
@@ -271,7 +269,7 @@ def _operation(condition: Mapping[object, object]) -> bool | None:
 
 
 def _equal(operands: object) -> bool | None:
-    texts = {_text(operand) for operand in _list(operands)}
+    texts = {scalar(operand) for operand in items(operands)}
     return None if any("<<" in text for text in texts) else len(texts) <= 1
 
 
@@ -281,12 +279,12 @@ def _negated(operand: object) -> bool | None:
 
 
 def _all(operands: object) -> bool | None:
-    held = {_holds(operand) for operand in _list(operands)}
+    held = {_holds(operand) for operand in items(operands)}
     return False if False in held else None if None in held else True
 
 
 def _any(operands: object) -> bool | None:
-    held = {_holds(operand) for operand in _list(operands)}
+    held = {_holds(operand) for operand in items(operands)}
     return True if True in held else None if None in held else False
 
 
@@ -332,33 +330,30 @@ def _run_facts_of_job(config: _Config, name: str, entry: Mapping[str, object], a
         env=env,
     )
     job = _Job(identity=identity, windows=runner.os == "windows")
-    steps = [*_list(entry.get("pre-steps")), *_list(resolved.get("steps")), *_list(entry.get("post-steps"))]
+    steps = [*items(entry.get("pre-steps")), *items(resolved.get("steps")), *items(entry.get("post-steps"))]
     yield from _steps_facts(config, job, (*at, "steps"), steps, env)
-
-
-def _list(value: object) -> list[object]:
-    return value if isinstance(value, list) else []
 
 
 def _combinations(entry: Mapping[str, object]) -> list[dict[str, str]]:
     """The parameter values of each run of a workflow entry's `matrix`, minus `exclude`."""
     matrix = entry.get("matrix")
-    parameters = matrix.get("parameters") if isinstance(matrix, Mapping) else None
-    if not isinstance(parameters, Mapping):
+    if not isinstance(matrix, Mapping) or not isinstance(parameters := matrix.get("parameters"), Mapping):
         return [{}]
     names = [str(name) for name in parameters]
-    values = [[_text(value) for value in _list(parameters[name]) or [parameters[name]]] for name in parameters]
-    excluded = [strings(found) for found in _list(matrix.get("exclude"))] if isinstance(matrix, Mapping) else []
-    found = (dict(zip(names, combination, strict=True)) for combination in itertools.product(*values))
+    values = [[scalar(value) for value in items(parameters[name]) or [parameters[name]]] for name in parameters]
+    excluded = [strings(found) for found in items(matrix.get("exclude"))]
+    found = (
+        dict(zip(names, combination, strict=True))  # pragma: no mutate (lengths equal)
+        for combination in itertools.product(*values)
+    )
     return [combination for combination in found if combination not in excluded]
 
 
 def _entries(document: Mapping[str, object]) -> Iterator[tuple[str, str, Mapping[str, object], _Path]]:
     """Each workflow job entry: the workflow, the job, its configuration and location."""
-    workflows = document.get("workflows")
-    for workflow, definition in workflows.items() if isinstance(workflows, Mapping) else ():
+    for workflow, definition in _mapping(document.get("workflows")).items():
         jobs = definition.get("jobs") if isinstance(definition, Mapping) else None
-        for index, entry in enumerate(_list(jobs)):
+        for index, entry in enumerate(items(jobs)):
             at: _Path = ("workflows", str(workflow), "jobs", index)
             if isinstance(entry, str):
                 yield str(workflow), entry, {}, at
@@ -376,10 +371,51 @@ def _workflow_facts(config: _Config, document: Mapping[str, object]) -> Iterator
                 origin=Origin(path=config.path, at=at), subject=f"the job {name}", reason=reason, hides="jobs"
             )
             continue
+        when = _timing(_mapping(_mapping(document.get("workflows")).get(workflow)), entry)
         for combination in _combinations(entry):
             shown = str(entry.get("name") or "-".join((name, *combination.values())))
             run = _Run(identity=f"{config.path}:{workflow}:{shown}", shown=shown, matrix=combination)
-            yield from _job_facts(config, name, entry, at, run)
+            yield from advised(_job_facts(config, name, entry, at, run), when)
+
+
+def _filter(filters: Mapping[str, object], kind: str, key: str) -> list[str] | None:
+    """A filter's branch or tag names (None: not written)."""
+    listed = _mapping(filters.get(kind)).get(key)
+    return None if listed is None else [str(name) for name in (listed if isinstance(listed, list) else [listed])]
+
+
+def _pattern(entry: str) -> str | None:
+    """The regex of a filter's `/regex/` entry; None for a branch name."""
+    return entry[1:-1] if entry.startswith("/") and entry.endswith("/") else None
+
+
+def _one_branch(entry: str) -> bool:
+    """Whether a filter's entry takes no work branch (`one_branch`): a name, or a `/regex/` matching only one name."""
+    pattern = _pattern(entry)
+    return one_branch(entry) if pattern is None else not regex_takes_work_branch(pattern, whole=True)
+
+
+def _matches(entry: str, branch: str) -> bool:
+    """Whether a filter's entry (a name, or a `/regex/` matching the whole name) takes `branch`."""
+    pattern = _pattern(entry)
+    if pattern is None:
+        return entry == branch
+    try:
+        return re.fullmatch(pattern, branch) is not None
+    except re.error:
+        return False
+
+
+def _timing(workflow: Mapping[str, object], entry: Mapping[str, object]) -> str:
+    """When a workflow's job runs (#806): a pull request is a push to the change's branch, which its `filters` may
+    leave out (`branches: only:` named branches, or `ignore:` every branch); a scheduled workflow runs only so."""
+    if any("schedule" in _mapping(trigger) for trigger in items(workflow.get("triggers"))):
+        return timing((False,), (("schedule", True),))
+    filters = _mapping(entry.get("filters"))
+    only, ignored = _filter(filters, "branches", "only"), _filter(filters, "branches", "ignore") or []
+    work = not (only and all(map(_one_branch, only))) and not any(_matches(branch, "a-change") for branch in ignored)
+    pushed = work or bool(only)
+    return timing((work,), (("push", pushed), ("tag", _filter(filters, "tags", "only") is not None)))
 
 
 def _mapping(value: object) -> Mapping[str, object]:

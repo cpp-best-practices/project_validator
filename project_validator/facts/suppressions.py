@@ -4,7 +4,7 @@ suppressions in the code (`Suppressions`, per file and tool). The score uses the
 A disabled diagnostic is `BLANKET` (everything: ruff's `ALL`), `KEY` (bug-finding: clang-tidy's `bugprone-*`) or
 `STYLISTIC` (a lint rule not known to find bugs). Its scope is `GLOBAL` or `FILE` (per-file ignores). It is justified
 by a comment with a reason or link on its line or the line above; an inline suppression by text after it
-(`# noqa: E501 - a long URL`).
+(`# noqa: E501 - a long URL`), or by a comment above it or its run of attributes (docs/rules.md section 7).
 """
 
 from __future__ import annotations
@@ -15,12 +15,15 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from functools import cache
 from itertools import dropwhile
+from pathlib import PurePosixPath
 
 from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.core import Project
-from project_validator.facts import Command, Fact, Facts, Origin, Setting
+from project_validator.facts import Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.arguments import COMPILERS
+from project_validator.facts.paths import directory_of
+from project_validator.facts.tools import GLOB, pattern_matches
 
 BLANKET, KEY, STYLISTIC = "blanket", "key", "stylistic"
 GLOBAL, FILE = "global", "file"
@@ -36,7 +39,23 @@ class Disabled(Fact):
     scope: str = GLOBAL
     justified: bool = False
     why: str = ""  # what the diagnostic guards against, if known
-    glob: str = ""  # the paths a `FILE` one covers, relative to its settings file (`tests/*`)
+    glob: str = ""  # the paths a `FILE` one covers, relative to its settings file (`tests/*`); see `covers`
+
+    @property
+    def excludes(self) -> bool:
+        """Whether it switches every rule off for some paths: they are out of the tool's reach, as an exclusion's
+        (docs/rules.md section 7), not a suppression."""
+        return self.scope == FILE and self.kind == BLANKET and bool(self.glob)
+
+    @property
+    def base(self) -> str:
+        """The folder `glob` is relative to: the settings file's, or for one in `.cargo/`, the package above it."""
+        folder = directory_of(self.origin.path)
+        return directory_of(folder) if PurePosixPath(folder).name == ".cargo" else folder
+
+    def covers(self, path: str) -> bool:
+        """Whether `glob` matches project file `path` (see `base`)."""
+        return bool(self.glob) and pattern_matches(path, self.base, self.glob, GLOB)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -228,17 +247,28 @@ def disabled_facts(project: Project, facts: Facts, disablers: Iterable[Disabler]
                 )
 
 
-# Compiler warnings turned off on a command line: all (`-w`, `/W0`) or one (`-Wno-conversion`, `/wd4244`).
-_COMPILER_OFF = re.compile(r"^(?:-w|/w|/W0|-Wno-(?:error=)?(?P<gnu>[\w=+-]+)|/wd(?P<msvc>\d+))$")
+# Compiler warnings turned off on a command line: all (policy/command_lines.toml's `all_warnings_off`) or one
+# (`-Wno-conversion`, `/wd4244`).
+_COMPILER_OFF = re.compile(
+    "^(?:"
+    + "|".join(
+        map(
+            re.escape,
+            sorted({word for off in policy_tables.load("command_lines")["all_warnings_off"].values() for word in off}),
+        )
+    )
+    + r"|-Wno-(?:error=)?(?P<gnu>[\w=+-]+)|/wd(?P<msvc>\d+))$"
+)
 
 
 def compiler_disabled(commands: Iterable[Command]) -> Iterator[Disabled]:
     """Compiler warnings turned off on CI compiler command lines; only compilers, as `-w` means other things
     elsewhere (`grep -w`)."""
     for command in commands:
-        if not command.argv or not COMPILERS.match(command.argv[0]):
+        argv = resolved(command)  # `$CC -w` with `CC=gcc` (#843)
+        if not argv or not COMPILERS.match(argv[0]):
             continue
-        for word in command.argv[1:]:
+        for word in argv[1:]:
             found = _COMPILER_OFF.match(word)
             if found is None:
                 continue
@@ -318,6 +348,53 @@ def _found(text: str, marker: Marker, language: str | None) -> tuple[tuple[Suppr
     return tuple(found), blanket
 
 
+def formatter_marker(
+    tool: str,
+    languages: frozenset[str],
+    language: str,
+    *,
+    switches: tuple[str, str] | None = None,
+    whole: tuple[str, str] | None = None,
+) -> Marker:
+    """A formatter's markers (docs/rules.md section 7): a region (`switches`, off then on) or one statement needs no
+    reason; an off never turned back on, or a whole-file skip, covers the rest of the file and needs one. `whole` is
+    the skip and the lines that may precede it in the file's header (comments, other inner attributes): further down
+    it skips only an inner item (Rust's `mod m { #![rustfmt::skip] }`). `language` names the comment syntax of the
+    reason above."""
+    toggles = re.compile(rf"(?P<off>{switches[0]})|(?P<on>{switches[1]})") if switches else None
+    skips, header = (re.compile(whole[0]), re.compile(whole[1])) if whole else (None, None)
+
+    def find(text: str) -> Iterator[Suppression]:
+        lines = text.splitlines()
+        left = None
+        heading = skips is not None
+        for number, line in enumerate(lines, 1):
+            if heading and skips and (found := skips.search(line)):
+                yield _file_wide(lines, number, line[found.end() :], language, found[0])
+            heading = heading and header is not None and header.match(line) is not None
+            for switch in toggles.finditer(line) if toggles is not None else ():
+                left = (number, line[switch.end() :], switch["off"]) if switch["off"] else None
+        if left is not None:
+            yield _file_wide(lines, *left[:2], language, left[2], unclosed=True)
+
+    return Marker(tool=tool, languages=languages, find=find)
+
+
+def _file_wide(
+    lines: list[str], number: int, after: str, language: str, marker: str, *, unclosed: bool = False
+) -> Suppression:
+    """A formatter marker covering the rest of a file, with the reason after it on its line or above it."""
+    after = _COMMENT_TEXT.sub("", after)
+    reason = _given(after, _reason_above(lines, number, language))
+    shown = re.sub(r"^(?:#(?!!)|//|/\*)\s*", "", marker.strip())  # a comment's opener; not Rust's `#![`
+    what = f"`{shown}` {'never turned back on' if unclosed else 'skipping the whole file'}"
+    return Suppression(justified=bool(reason), kind=BLANKET, line=number, reason=reason, what=what)
+
+
+# What separates a marker from the reason after it: `-`, `--`, `:`, a comment's end (`*/`).
+_COMMENT_TEXT = re.compile(r"^\s*(?:\*/|-->)?\s*(?:--?|:|#|//)?")
+
+
 def suppression_facts(project: Project, facts: Facts, markers: Iterable[Marker]) -> Iterator[Suppressions]:
     """The suppressions in each product source file, per tool."""
     from project_validator.facts.structure import SourceFile  # structure reads the profiles, which define markers
@@ -342,9 +419,14 @@ def known_markers() -> tuple[Marker, ...]:
     return known(Marker)
 
 
+def configured_off(project: Project, facts: Facts) -> Iterator[Disabled]:
+    """What the tools' settings turn off: read before the tool runs, as a rule off for some paths keeps them out of
+    the tool's reach (`facts.tools`, docs/rules.md section 7)."""
+    return disabled_facts(project, facts, known_disablers())
+
+
 def suppressions(project: Project, facts: Facts) -> Iterator[Fact]:
-    """Every `Disabled` and `Suppressions` fact of the project."""
-    yield from disabled_facts(project, facts, known_disablers())
+    """The project's other `Disabled` facts, on compiler command lines, and its `Suppressions`."""
     yield from compiler_disabled(facts.of(Command))
     yield from suppression_facts(project, facts, known_markers())
 
@@ -362,8 +444,10 @@ __all__ = [
     "Suppression",
     "Suppressions",
     "compiler_disabled",
+    "configured_off",
     "diagnostics",
     "finding_bugs",
+    "formatter_marker",
     "keyed",
     "known_disablers",
     "known_markers",

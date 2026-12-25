@@ -5,7 +5,6 @@ A script runs in its caller's directory. Shell functions are not followed: their
 
 from __future__ import annotations
 
-import posixpath
 import re
 from pathlib import PurePosixPath
 
@@ -21,13 +20,24 @@ SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 # Shell options that take a value.
 _SHELL_VALUES = frozenset({"-o", "+o", "-O", "+O"})
 # The interpreter's name in a shebang, past a launcher (env with its options, or s6's `with-contenv`).
-_SHEBANG = re.compile(r"\A#![ \t]*(?:(?:\S*/)?(?:env|with-contenv)[ \t]+(?:-\w+[ \t]+)*)?(?:\S*/)?(?P<name>[\w.-]+)")
+# env's options: those with a value (`-u NAME`, `--chdir=DIR`), `--split-string=` (the program follows at once), flags.
+_ENV_OPTION = r"(?:(?:-[uC][ \t]*|--(?:unset|chdir)(?:=|[ \t]+))\S+[ \t]+|--split-string=|--?[\w-]+[ \t]+)"
+_SHEBANG = re.compile(
+    rf"\A#![ \t]*(?:(?:\S*/)?(?:env|with-contenv)[ \t]+{_ENV_OPTION}*)?(?:\S*/)?(?P<name>[\w.-]+)(?P<arguments>.*)"
+)
 
 
 def interpreter(text: str) -> str | None:
     """The program a script's shebang names, or None."""
+    found = shebang(text)
+    return found[0] if found else None
+
+
+def shebang(text: str) -> tuple[str, list[str]] | None:
+    """The program a script's shebang names and the words it gives it, past `env` and env's own options
+    (`env -S bash -eu`); None without a shebang."""
     match = _SHEBANG.match(text)
-    return match["name"] if match else None
+    return (match["name"], match["arguments"].split()) if match else None
 
 
 # Suffixes of scripts other shells run, and their dialects.
@@ -93,7 +103,7 @@ def _shell_script(command: Command, context: Context) -> list[Expansion] | None:
     if path.startswith(("/", "$", "~")) or any(character in path for character in " \t\n*?[%:"):
         # Outside the repository, a pattern, or a whole command line quoted as one word.
         return None
-    found = posixpath.normpath(joined(command.directory, path))  # `../ci/test.sh` from `build`
+    found = joined(command.directory, path)  # `../ci/test.sh` from `build`
     if found.startswith(("../", "/", "$")) or found == "..":
         return None  # outside the repository, or where a variable says
     if not context.project.exists(found):

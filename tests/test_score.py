@@ -16,15 +16,17 @@ from unittest import mock
 
 from project_validator.cli import EXIT_FAILURE, EXIT_FLOOR, EXIT_SUCCESS, EXIT_USAGE, main
 from project_validator.core import Check, Detail, Placed, Result, Status
+from project_validator.facts import Facts, Origin
+from project_validator.facts.structure import SourceFile, Unit
+from project_validator.losses import named_entries
 from project_validator.policy import unread_action
 from project_validator.runner import Report
 from project_validator.score import (
-    FINDINGS,
     FLOOR,
     NOT_FOR_AUXILIARY,
+    PENALTY,
     PRIORITY,
     SCORE_VERSION,
-    UNSCORED,
     Score,
     _rank,
     family,
@@ -32,13 +34,14 @@ from project_validator.score import (
     score,
     shortfalls,
     sizes,
+    turned_down,
     unit_sizes,
 )
-from tests.support import FIXTURES, make_context, temp_project
+from tests.support import FIXTURES, earlier_score, github_job, make_context, temp_project
 from tests.test_cli import run_cli
 from tests.test_output_schemas import schema_errors
 
-PASS, WARN, FAIL, ERROR, SKIP = Status.PASS, Status.WARN, Status.FAIL, Status.ERROR, Status.SKIP
+PASS, WARN, FAIL, UNKNOWN, SKIP = Status.PASS, Status.WARN, Status.FAIL, Status.UNKNOWN, Status.SKIP
 
 
 def _check(name: str) -> Check:
@@ -57,18 +60,25 @@ def place(
     return Placed(
         ecosystem=ecosystem,
         unit=unit,
-        result=Result(status=status, message=message, details=details),
+        result=Result(status=status, message=message, details=details, causes=_held(status)),
         tools=tools,
         auxiliary=auxiliary,
     )
 
 
+def _held(status: Status) -> tuple[str, ...]:
+    """A warning's cause: core but not the rest (`policy/causes.toml`)."""
+    return ("core-only",) if status is Status.WARN else ()
+
+
 def report(name: str, status: Status, *places: Placed) -> Report:
-    return Report(check=_check(name), result=Result(status=status, message=f"{name} {status}", places=places))
+    result = Result(status=status, message=f"{name} {status}", places=places, causes=_held(status))
+    return Report(check=_check(name), result=result)
 
 
 def project_wide(name: str, status: Status, message: str = "") -> Report:
-    return Report(check=_check(name), result=Result(status=status, message=message or f"{name} {status}"))
+    result = Result(status=status, message=message or f"{name} {status}", causes=_held(status))
+    return Report(check=_check(name), result=result)
 
 
 # The gates that find defects most directly, which weigh the most (`PRIORITY`).
@@ -116,13 +126,13 @@ class PercentTests(unittest.TestCase):
         self.assertAlmostEqual(scored(reports).percent, 100 * (2 + 1.5 / 2) / 3.5)
 
     def test_an_error_stays_in_the_slots_and_fills_nothing(self) -> None:
-        reports = [report("tests-run", PASS, place(PASS)), report("type-checking", ERROR, place(ERROR))]
+        reports = [report("tests-run", PASS, place(PASS)), report("type-checking", UNKNOWN, place(UNKNOWN))]
         self.assertAlmostEqual(scored(reports).percent, 100 * 2 / 3.5)
 
-    def test_a_pass_is_held_back_by_nothing(self) -> None:
-        passed = Placed(ecosystem="C++", unit=".", result=Result(status=PASS, message="", held="rest"))
+    def test_a_pass_fills_whole_whatever_it_names(self) -> None:
+        passed = Placed(ecosystem="C++", unit=".", result=Result(status=PASS, message="", causes=("core-only",)))
         (cell,) = scored(report("tests-run", PASS, passed)).cells
-        self.assertEqual(cell.held, "")
+        self.assertEqual(cell.fill, 1.0)
 
     def test_a_skip_is_not_a_slot(self) -> None:
         reports = [report("tests-run", PASS, place(PASS)), report("type-checking", SKIP, place(SKIP))]
@@ -148,31 +158,34 @@ class PercentTests(unittest.TestCase):
                 reports = [report(check, FAIL, place(PASS), place(FAIL, ecosystem="Python", auxiliary=("test",)))]
                 self.assertEqual(scored(reports).percent, 100)
 
-    def test_unscored_checks_are_reported_not_scored(self) -> None:
-        self.assertIn("status-badges", UNSCORED)
-        reports = [report("tests-run", PASS, place(PASS)), project_wide("status-badges", WARN)]
-        self.assertEqual(scored(reports).percent, 100)
-
     def test_what_the_validator_finds_itself_can_take_points_away_but_never_add_them(self) -> None:
         """Only processes the project puts in place earn points. A check that passes because the validator itself
         found no defect is no slot; one that finds a defect is an unfilled slot, costing its share as a next step."""
         self.assertEqual(
-            FINDINGS,
+            PENALTY,
             {"data-wellformed", "repository-hygiene", "committed-artifacts", "large-files", "ci-current"},
         )
-        for name in FINDINGS:
+        for name in PENALTY:
             with self.subTest(check=name):
                 passing = scored(report("tests-run", FAIL, place(FAIL)), report(name, PASS, place(PASS)))
                 self.assertEqual((passing.filled, passing.slots), (0, 2))  # tests-run's slot weighs 2
-                for status in (WARN, FAIL):
-                    found = scored(report("tests-run", PASS, place(PASS)), report(name, status, place(status)))
+                for result in (Result.warned("found", cause="found"), Result.failed("found")):
+                    finding = replace(report(name, result.status, place(result.status)), result=result)
+                    found = scored(report("tests-run", PASS, place(PASS)), finding)
                     self.assertEqual((found.filled, found.slots), (2, 3))
                     self.assertEqual([step.check for step in found.next_steps], [name])
-                low = scored(report("tests-run", FAIL, place(FAIL)), report(name, WARN, place(WARN)))
-                self.assertEqual(low.filled, 0)  # a warning never adds, even to a low score
+                warned = replace(report(name, WARN), result=Result.warned("found", cause="found"))
+                self.assertEqual(scored(report("tests-run", FAIL, place(FAIL)), warned).filled, 0)  # never adds
         project = scored(report("tests-run", PASS, place(PASS)), project_wide("ci-current", FAIL))
         self.assertEqual((project.filled, project.slots), (2, 3))
         self.assertEqual(scored(report("tests-run", PASS, place(PASS)), project_wide("ci-current", PASS)).slots, 2)
+
+    def test_a_finding_fills_the_share_of_its_own_items_without_a_defect(self) -> None:
+        """3 of 4 files well formed: the slot fills 0.75 (#933)."""
+        found = Placed(ecosystem="JSON", unit=".", result=Result(status=FAIL, message="1 of 4 files", floor=0.75))
+        result = scored(report("tests-run", PASS, place(PASS)), report("data-wellformed", FAIL, found))
+        self.assertEqual((result.filled, result.slots), (2.75, 3))
+        self.assertEqual([step.check for step in result.next_steps], ["data-wellformed"])
 
     def test_project_wide_checks_are_one_slot_each(self) -> None:
         reports = [report("function-limits", PASS, place(PASS)), project_wide("security-policy", FAIL)]
@@ -354,7 +367,9 @@ FETCHED = Detail("not read: the action o/a@v1: its action.yml is not read", file
 
 
 def unknown(*unread: str, ecosystem: str = "C++") -> Placed:
-    return place(ERROR, ecosystem=ecosystem, details=(*unread, "pass --allow-unknown to judge only what could be read"))
+    return place(
+        UNKNOWN, ecosystem=ecosystem, details=(*unread, "pass --allow-unknown to judge only what could be read")
+    )
 
 
 def each_kind_of_step() -> Score:
@@ -362,7 +377,7 @@ def each_kind_of_step() -> Score:
     project-wide slot."""
     return scored(
         report("coverage", FAIL, place(FAIL, unit="lib", message="no coverage", details=("run gcovr",))),
-        report("tests-run", ERROR, unknown(FETCHED)),
+        report("tests-run", UNKNOWN, unknown(FETCHED)),
         report("fuzz-testing", FAIL, place(FAIL)),
         project_wide("license", FAIL),
     )
@@ -393,15 +408,15 @@ class UnreadStepTests(unittest.TestCase):
 
     def test_an_unread_item_is_one_step_worth_every_slot_it_hides(self) -> None:
         reports = [
-            report("tests-run", ERROR, unknown(ACTION)),
-            report("coverage", ERROR, unknown(ACTION)),
-            report("fuzz-testing", ERROR, unknown(ACTION, ecosystem="Python")),
+            report("tests-run", UNKNOWN, unknown(ACTION)),
+            report("coverage", UNKNOWN, unknown(ACTION)),
+            report("fuzz-testing", UNKNOWN, unknown(ACTION, ecosystem="Python")),
             report("type-checking", PASS, place(PASS)),
         ]
         found = scored(reports)
         (step,) = found.next_steps
         self.assertAlmostEqual(step.points, 100 * sum(cell.weight for cell in found.cells[:3]) / found.slots)
-        self.assertEqual((step.check, step.status, step.tier), ("", ERROR, "core"))
+        self.assertEqual((step.check, step.status, step.tier), ("", UNKNOWN, "core"))
         self.assertEqual(
             step.hides,
             ("check-tests-run--cpp--root", "check-coverage--cpp--root", "check-fuzz-testing--python--root"),
@@ -413,7 +428,7 @@ class UnreadStepTests(unittest.TestCase):
         self.assertIn("(jobs.check.steps[1])); pass --fetch to read it", step.describe())
 
     def test_two_unread_items_split_a_slot_s_points(self) -> None:
-        found = scored(report("tests-run", ERROR, unknown(ACTION, SCRIPT)), project_wide("license", FAIL))
+        found = scored(report("tests-run", UNKNOWN, unknown(ACTION, SCRIPT)), project_wide("license", FAIL))
         steps = found.next_steps
         tests_run, license_ = (100 * cell.weight / found.slots for cell in found.cells)
         self.assertEqual([step.check for step in steps], ["", "", "license"])
@@ -423,13 +438,13 @@ class UnreadStepTests(unittest.TestCase):
         self.assertTrue(hints[SCRIPT].startswith("run the tool in a step the validator reads"))
 
     def test_an_error_with_nothing_unread_keeps_its_own_step(self) -> None:
-        reports = [report("tests-run", ERROR, place(ERROR, message="facts could not be extracted"))]
+        reports = [report("tests-run", UNKNOWN, place(UNKNOWN, message="facts could not be extracted"))]
         (step,) = scored(reports).next_steps
         self.assertEqual((step.check, step.unread, step.id), ("tests-run", "", "step-tests-run--cpp--root"))
 
     def test_the_steps_of_a_check_include_the_unread_items_hiding_its_slots(self) -> None:
         found = scored(
-            report("tests-run", ERROR, unknown(ACTION, SCRIPT)), report("coverage", FAIL, place(FAIL)), first_gates()
+            report("tests-run", UNKNOWN, unknown(ACTION, SCRIPT)), report("coverage", FAIL, place(FAIL)), first_gates()
         )
         self.assertEqual({step.check for step in found.steps_for("tests-run")}, {""})
         self.assertEqual([step.check for step in found.steps_for("coverage")], ["coverage"])
@@ -452,7 +467,7 @@ class UnreadStepTests(unittest.TestCase):
                 self.assertTrue(unread_action(local).startswith("run the tool in a step the validator reads"))
 
     def test_an_unread_step_as_json(self) -> None:
-        (step,) = scored(report("coverage", ERROR, unknown(SCRIPT))).next_steps
+        (step,) = scored(report("coverage", UNKNOWN, unknown(SCRIPT))).next_steps
         data = step.as_dict()
         self.assertEqual(data["unread"], {"text": str(SCRIPT), "file": "Makefile", "line": 3})
         self.assertEqual(
@@ -474,12 +489,12 @@ class UnreadStepTests(unittest.TestCase):
         self.assertIn("some-org/lint-action@v1", step["message"])
         self.assertIn("jobs.check.steps[1]", step["message"])
         self.assertEqual(step["hint"], "pass --fetch to read it")
-        errors = [cell for cell in found["cells"] if cell["status"] == "ERROR"]
+        errors = [cell for cell in found["cells"] if cell["status"] == "UNKNOWN"]
         self.assertGreater(len(errors), 1)
         self.assertEqual(sorted(step["hides"]), sorted(cell["place"] for cell in errors))
         lost = sum(cell["weight"] - cell["filled"] for cell in errors)
         self.assertAlmostEqual(step["points"], 100 * lost / found["slots"], places=1)
-        self.assertNotIn("ERROR", [other["status"] for other in found["next_steps"] if not other["unread"]])
+        self.assertNotIn("UNKNOWN", [other["status"] for other in found["next_steps"] if not other["unread"]])
 
 
 class SummaryTests(unittest.TestCase):
@@ -494,6 +509,11 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(said, ["1 gate in place", "0 of 1 gate in place"])
         self.assertEqual(scored([*first_gates(), failing]).in_place(), "6 of 7 gates in place")
         self.assertEqual(scored(first_gates()).in_place(), "all 6 gates in place")
+
+    def test_a_warning_slot_is_not_in_place(self) -> None:
+        """In place is passing, as for `--require` (#935): a WARN fills half its slot and is no gate in place."""
+        found = scored([*first_gates(), report("type-checking", WARN, place(WARN))])
+        self.assertEqual(found.in_place(), "6 of 7 gates in place")
 
     def test_past_100_the_summary_shows_the_extra_credit(self) -> None:
         reports = [*first_gates(), report("type-checking", PASS, place(PASS, "mypy", "pyright"))]
@@ -534,8 +554,11 @@ class SummaryTests(unittest.TestCase):
         # family; 7: comments by rule; 8: no levels, priority weights (#492); 9: the gates that find defects weigh most,
         # and a language with no product lines the floor; 10: an unknown gate fills what was read (#478); 11: mutation
         # testing weighs 1.5; 12: a unit's slots weigh its share of the project's product lines (#483); 13: jscpd with
-        # no threshold is a warning (#477); 14: rules wrong for test code are free there (#558)
-        self.assertEqual(SCORE_VERSION, "14")
+        # no threshold is a warning (#477); 14: rules wrong for test code are free there (#558); 15: UNKNOWN ranks below
+        # FAIL (#929); 16: lines by cause (#930); 17: auxiliary code's FAIL is a FAIL at half weight (#934); 18: causes
+        # from one table (#931); 19: a suppression counts once (#932); 20: every check full or penalty (#933); 21: lines
+        # by the strongest tool (#937)
+        self.assertEqual(SCORE_VERSION, "35")
         self.assertEqual(data["percent"], 100)
         self.assertFalse({"level", "level_name"} & set(data))
         self.assertEqual((data["filled"], data["slots"], data["extra"], data["held"]), (12, 12, 0, 0))
@@ -591,15 +614,18 @@ class CliTests(unittest.TestCase):
 
 
 class GateTests(unittest.TestCase):
-    """`--require` and `--min-completeness` (upstream #295, #492): opt-in floors that fail the run when the score is
-    below them; without them the exit code is the statuses' alone."""
+    """`--require` and `--min-completeness` (upstream #295, #492): opt-in floors that fail the run when it is below
+    them; without them the exit code is the statuses' alone. `--require` goes by status (#935)."""
+
+    def _short(self, *reports: Report | list[Report], **floors: Any) -> list[str]:
+        flat = [found for item in reports for found in (item if isinstance(item, list) else [item])]
+        return shortfalls(score(flat), flat, **floors)
 
     def test_a_score_at_or_above_the_floors_falls_short_of_nothing(self) -> None:
-        in_place = scored(first_gates())
-        self.assertEqual(shortfalls(in_place, require=FIRST, min_completeness=100), [])
-        self.assertEqual(shortfalls(in_place), [])
+        self.assertEqual(self._short(first_gates(), require=FIRST, min_completeness=100), [])
+        self.assertEqual(self._short(first_gates()), [])
 
-    def test_a_required_check_needs_every_slot_in_place(self) -> None:
+    def test_a_required_check_needs_every_slot_to_pass(self) -> None:
         analysis = report(
             "static-analysis",
             FAIL,
@@ -609,24 +635,72 @@ class GateTests(unittest.TestCase):
             place(PASS, ecosystem="Python"),
             place(PASS, ecosystem="Python", auxiliary=("test",)),
         )
-        found = scored(analysis, report("coverage", FAIL, place(FAIL)))
+        coverage = report("coverage", FAIL, place(FAIL))
         self.assertEqual(
-            shortfalls(found, require=("static-analysis",)), ["static-analysis: 2 of 5 slots not in place"]
+            self._short(analysis, coverage, require=("static-analysis",)),
+            ["static-analysis: 2 of 5 slots not in place"],
         )
         self.assertEqual(
-            shortfalls(found, require=("coverage", "static-analysis")),
+            self._short(analysis, coverage, require=("coverage", "static-analysis")),
             ["coverage: 1 slot not in place", "static-analysis: 2 of 5 slots not in place"],
         )
 
-    def test_a_required_check_with_no_slots_is_met(self) -> None:
-        found = scored(first_gates(), report("fuzz-testing", SKIP, place(SKIP)))
-        self.assertEqual(shortfalls(found, require=("fuzz-testing", "sanitizers")), [])
+    def test_a_passing_slot_with_only_weak_tools_is_not_in_place(self) -> None:
+        """A turned-down tool warns (#931); only the required check's weak slots count."""
+        analysis = report(
+            "static-analysis", FAIL, place(PASS, "weak"), place(FAIL, unit="lib"), place(PASS, unit="app")
+        )
+        other = report("type-checking", PASS, place(PASS, "weak"), place(PASS, "weak", unit="lib"))
+        reports = turned_down([analysis, other], {"weak": 0.1})
+        self.assertEqual(
+            reports[1].result.places[0].result.message, "its tools are turned off more than half (strength 0.10)"
+        )
+        said = turned_down([report("x", PASS, place(PASS, "weak", message="ok"))], {"weak": 0.1})
+        self.assertEqual(
+            said[0].result.places[0].result.message, "ok; its tools are turned off more than half (strength 0.10)"
+        )
+        self.assertEqual(
+            shortfalls(score(reports), reports, require=("static-analysis",)),
+            ["static-analysis: 2 of 3 slots not in place"],
+        )
+
+    def test_a_tier_selection_leaves_auxiliary_code_out(self) -> None:
+        """`--require-tier core` (#934): auxiliary slots, failing or only weak, decide nothing."""
+        analysis = report(
+            "static-analysis",
+            FAIL,
+            place(PASS),
+            place(FAIL, ecosystem="Python", auxiliary=("test",)),
+            place(PASS, "weak", ecosystem="Shell", auxiliary=("test",)),
+        )
+        reports = turned_down([analysis], {"weak": 0.1})
+        weak, required = score(reports), ("static-analysis",)
+        self.assertEqual(shortfalls(weak, reports, require=required), ["static-analysis: 2 of 3 slots not in place"])
+        self.assertEqual(shortfalls(weak, reports, require=required, product=True), [])
+
+    def test_a_required_check_that_applies_nowhere_is_met(self) -> None:
+        found = [*first_gates(), report("fuzz-testing", SKIP, place(SKIP))]
+        self.assertEqual(self._short(found, require=("fuzz-testing", "sanitizers")), [])
+
+    def test_a_required_check_the_score_leaves_out_goes_by_its_status(self) -> None:
+        """A finding that fails, or one that warns, has no filled slot either way; its status decides."""
+        for status, expected in (
+            (FAIL, ["large-files: 1 slot not in place"]),
+            (WARN, ["large-files: 1 slot not in place"]),
+            (PASS, []),
+        ):
+            with self.subTest(status=status):
+                self.assertEqual(self._short(project_wide("large-files", status), require=("large-files",)), expected)
+
+    def test_an_unknown_slot_is_not_in_place(self) -> None:
+        found = report("tests-run", UNKNOWN, place(PASS), place(UNKNOWN, unit="lib"))
+        self.assertEqual(self._short(found, require=("tests-run",)), ["tests-run: 1 of 2 slots not in place"])
 
     def test_the_share_of_the_gates_in_place_is_the_completeness(self) -> None:
-        missing = scored(first_gates(), report("type-checking", FAIL, place(FAIL)))
-        self.assertEqual(shortfalls(missing, min_completeness=88.8), [])
+        missing = [*first_gates(), report("type-checking", FAIL, place(FAIL))]
+        self.assertEqual(self._short(missing, min_completeness=88.8), [])
         self.assertEqual(
-            shortfalls(missing, min_completeness=89, require=("type-checking",)),
+            self._short(missing, min_completeness=89, require=("type-checking",)),
             [
                 "type-checking: 1 slot not in place",
                 "the score, 88.89% without extra credit, is below --min-completeness 89",
@@ -634,9 +708,9 @@ class GateTests(unittest.TestCase):
         )
 
     def test_extra_credit_is_no_completeness(self) -> None:
-        extra = scored(first_gates(), report("type-checking", PASS, place(PASS, "mypy", "pyright")))
-        self.assertGreater(extra.percent, 100)
-        self.assertEqual(shortfalls(extra, min_completeness=100), [])
+        extra = [*first_gates(), report("type-checking", PASS, place(PASS, "mypy", "pyright"))]
+        self.assertGreater(scored(extra).percent, 100)
+        self.assertEqual(self._short(extra, min_completeness=100), [])
 
 
 class GateCliTests(unittest.TestCase):
@@ -682,6 +756,115 @@ class GateCliTests(unittest.TestCase):
         code, errors = self._run("--require", "sanitizers", str(FIXTURES / "well_configured_python"))
         self.assertEqual((code, errors), (EXIT_SUCCESS, ""))
 
+    def test_the_checks_left_out_are_recorded_and_named(self) -> None:
+        """#935: `--only` and `--skip` are lists given on the command line, like `--exclude`."""
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+            main(
+                [
+                    "--only",
+                    "license,coverage",
+                    "--skip",
+                    "coverage",
+                    "--format",
+                    "json",
+                    "--score",
+                    str(FIXTURES / "bare_python"),
+                ]
+            )
+        scope = json.loads(output.getvalue())["score"]["scope"]
+        self.assertEqual(scope["command line"], {"--only": ["license", "coverage"], "--skip": ["coverage"]})
+        self.assertIn("--skip coverage: given on the command line, not from the repository", named_entries(scope))
+
+    def test_the_lists_given_are_recorded_together_and_none_without_any(self) -> None:
+        project = str(FIXTURES / "bare_python")
+        plain = json.loads(run_cli("--only", "license", "--format", "json", "--score", project)[1])
+        given = ("--only", "license", "--exclude", "docs", "--format", "json", "--score", project)
+        both = json.loads(run_cli(*given)[1])
+        self.assertEqual(plain["score"]["scope"]["command line"], {"--only": ["license"]})
+        self.assertEqual(both["score"]["scope"]["command line"], {"--exclude": ["docs"], "--only": ["license"]})
+        bare = json.loads(run_cli("--format", "json", "--score", project)[1])
+        self.assertNotIn("scope", bare["score"])
+
+    def test_a_list_given_names_each_of_its_entries(self) -> None:
+        scope = {"command line": {"--only": ["license", "coverage"], "--skip": "coverage"}}
+        self.assertEqual(
+            named_entries(scope),
+            [
+                "--only license coverage: given on the command line, not from the repository",
+                "--skip : given on the command line, not from the repository",  # not a list: no names
+            ],
+        )
+
+    def test_progress_is_shown_on_a_terminal(self) -> None:
+        events: list[object] = []
+        terminal = mock.patch("sys.stderr.isatty", return_value=True)
+        view = mock.patch("project_validator.cli.ProgressView", return_value=contextlib.nullcontext(events.append))
+        rich = mock.patch("project_validator.views.console.available", return_value=True)
+        with terminal, view, rich, contextlib.redirect_stdout(io.StringIO()):
+            main(["--only", "license", str(FIXTURES / "bare_python")])
+        self.assertTrue(events)
+
+    def test_a_tier_selection_decides_the_exit_by_product_code_and_is_recorded(self) -> None:
+        """#934: the shell script `--auxiliary` names fails, and still shows; only the exit leaves it out."""
+        files = {
+            "pyproject.toml": "[project]\nname = 'a'\nversion = '1'\n",
+            "src/a/__init__.py": "x = 1\n",
+            "tools/gen.sh": "#!/bin/sh\necho hi\n",
+            **github_job("ubuntu-latest", "ruff format --check ."),
+        }
+        given = ("--only", "code-formatting", "--auxiliary", "tools/", "--format", "json", "--score")
+        with temp_project(files) as root:
+            self.assertEqual(self._run(*given, str(root))[0], EXIT_FAILURE)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+                code = main([*given, "--require-tier", "core", str(root)])
+        found = json.loads(output.getvalue())
+        self.assertEqual((code, found["results"][0]["status"]), (EXIT_SUCCESS, "FAIL"))
+        self.assertEqual(found["score"]["scope"]["command line"]["--require-tier"], ["core"])
+
+    def test_the_json_names_a_place_of_auxiliary_code_apart(self) -> None:
+        """#934: a unit's auxiliary code has an id of its own."""
+        files = {"build.gradle": "plugins { id 'java' }\n", "src/main/java/A.java": "class A {}\n", "tools/B.kt": ""}
+        with temp_project(files) as root:
+            given = ("--only", "static-analysis", "--auxiliary", "kotlin", "--format", "json", str(root))
+            found = json.loads(run_cli(*given)[1])
+        ids = [place["id"] for place in found["results"][0]["places"]]
+        self.assertEqual(ids, ["check-static-analysis--jvm--root", "check-static-analysis--jvm--root--auxiliary"])
+
+    def test_a_tier_selection_decides_the_floors_by_product_code(self) -> None:
+        """#934: a check `--require` names is in place when only auxiliary code misses it."""
+        files = {
+            "pyproject.toml": "[project]\nname = 'a'\nversion = '1'\n",
+            "src/a/__init__.py": "x = 1\n",
+            "tools/gen.sh": "#!/bin/sh\necho hi\n",
+            **github_job("ubuntu-latest", "ruff format --check ."),
+        }
+        given = ("--only", "code-formatting", "--auxiliary", "tools/", "--require", "code-formatting")
+        with temp_project(files) as root:
+            code, errors = self._run(*given, str(root))
+            self.assertEqual((code, self._run(*given, "--require-tier", "core", str(root))[0]), (3, 0))
+        self.assertIn("score below its floor: code-formatting", errors)
+
+    def test_runs_that_judged_other_checks_are_not_compared(self) -> None:
+        project = str(FIXTURES / "bare_python")
+        with tempfile.TemporaryDirectory() as folder:
+            before = earlier_score(folder, "--only", "license", project)
+            code, errors = self._run("--only", "license,ci-present", "--compare", str(before), project)
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertIn("the two runs judged different code", errors)
+
+    def test_runs_that_judged_other_code_are_refused_as_a_usage_error(self) -> None:
+        """Other `--auxiliary` or `--exclude` lists than the earlier run's: a usage error, no traceback (#865)."""
+        project = str(FIXTURES / "bare_python")
+        with tempfile.TemporaryDirectory() as folder:
+            before = earlier_score(folder, project)
+            for given in (("--auxiliary", "dist/"), ("--exclude", "dist/")):
+                with self.subTest(given=given):
+                    code, errors = self._run(*given, "--compare", str(before), project)
+                    self.assertEqual(code, EXIT_USAGE)
+                    self.assertIn("the two runs judged different code", errors)
+
     def test_a_required_check_must_be_known_and_run(self) -> None:
         project = str(FIXTURES / "well_configured_python")
         code, errors = self._run("--require", "tests-run,no-such-check", project)
@@ -712,9 +895,56 @@ if __name__ == "__main__":
 SIZES = {("Rust", "."): 0.95, ("Shell", "."): 0.05}
 
 
+class AuxiliaryPlaceIdTests(unittest.TestCase):
+    """#934: an auxiliary place's slots name its own place, apart from its unit's product code."""
+
+    def test_each_slot_of_auxiliary_code_names_its_place(self) -> None:
+        from project_validator.losses import losses
+
+        found = score([report("static-analysis", FAIL, place(FAIL, auxiliary=("tests",)))])
+        aux = "check-static-analysis--cpp--root--auxiliary"
+        found_json = json.loads(json.dumps(found.as_dict()))
+        [cell], [step] = found_json["cells"], found_json["next_steps"]
+        self.assertEqual((cell["place"], step["place"], step["id"]), (aux, aux, aux.replace("check-", "step-", 1)))
+        self.assertEqual({lost.as_dict()["place"] for each in losses(found) for lost in each.slots}, {aux})
+
+    def test_a_lost_slot_says_its_place_points_and_detail(self) -> None:
+        from project_validator.losses import Lost
+
+        lost = Lost(
+            check="lint", ecosystem="C++", unit=".", tier="auxiliary", points=1.23456, detail="clang-tidy at 0.5"
+        )
+        self.assertEqual(
+            lost.as_dict(),
+            {
+                "check": "lint",
+                "ecosystem": "C++",
+                "unit": ".",
+                "place": "check-lint--cpp--root--auxiliary",
+                "points": 1.23,
+                "detail": "clang-tidy at 0.5",
+            },
+        )
+
+
+class ReportCellsTests(unittest.TestCase):
+    def test_a_place_left_out_leaves_the_places_after_it(self) -> None:
+        """A skipped place, or a penalty check's passing one, is no slot; the places after it still are."""
+        skipped = report("static-analysis", FAIL, place(SKIP, unit="a"), place(FAIL, unit="b"))
+        found = report("data-wellformed", FAIL, place(PASS, unit="a"), place(FAIL, unit="b"))
+        self.assertEqual([cell.unit for cell in score([skipped, found]).cells], ["b", "b"])
+
+
 class SizeTests(unittest.TestCase):
     """Each language's slots weigh its share of its unit's product lines, at least 10% (upstream #331). Project slots
     are unchanged; auxiliary ones weigh half, never more than the language's core slots."""
+
+    def test_a_unit_split_into_product_and_auxiliary_code_weighs_each_its_part(self) -> None:
+        """#934: Rust's product code (0.8 of its lines) and its auxiliary code (0.2) share Rust's size."""
+        product = replace(place(PASS, ecosystem="Rust"), part=0.8)
+        aux = replace(place(FAIL, ecosystem="Rust", auxiliary=("tooling",)), part=0.2)
+        cells = score([report("static-analysis", FAIL, product, aux)], sizes=SIZES).cells
+        self.assertEqual([round(cell.size, 2) for cell in cells], [0.76, 0.19])
 
     def test_a_small_languages_gap_costs_less_than_the_main_ones(self) -> None:
         rust_gap = [report("static-analysis", FAIL, place(FAIL, ecosystem="Rust"), place(PASS, ecosystem="Shell"))]
@@ -790,7 +1020,6 @@ class SizeTests(unittest.TestCase):
             self.assertEqual(sizes(make_context(root).facts), {})
 
     def test_the_run_weighs_each_languages_slots_by_its_size(self) -> None:
-        # The script is in a source folder: a root one would be a stray file's language, auxiliary (#182).
         files = {"CMakeLists.txt": "project(app CXX)\n", "src/main.cpp": "int x;\n" * 98, "src/build.sh": "echo hi\n"}
         with temp_project(files) as root:
             _, output, _ = run_cli("--score", "--format", "json", str(root))
@@ -806,7 +1035,7 @@ TWO_UNITS = {
     "Cargo.toml": "[package]\nname = 'app'\n",
     "src/main.rs": "fn main() {}\n" * 97,
     "web/package.json": '{"name": "web"}\n',
-    "web/src/index.js": "x = 1;\n",  # in a source folder: a unit's root file is a stray file, auxiliary (#182)
+    "web/src/index.js": "x = 1;\n",
 }
 
 
@@ -853,6 +1082,35 @@ class UnitSizeTests(unittest.TestCase):
             {unit: round(share, 3) for unit, share in shares.items()}, {".": 0.98, "web": 0.02, "tools": 0}
         )
 
+    def test_sources_outside_every_unit_count_for_the_root_even_with_no_root_unit(self) -> None:
+        """Facts as a reader may give them: a unit `web` only, a language no ecosystem labels first."""
+        sources = (("notes.zz", "Nonesuch", 50), ("root.c", "C", 10), ("web/a.c", "C", 30))
+        facts = Facts(
+            (
+                *(
+                    SourceFile(origin=Origin(path=path), language=language, lines=lines)
+                    for path, language, lines in sources
+                ),
+                Unit(origin=Origin(path="web"), build_systems=(), languages=frozenset({"C"})),
+            )
+        )
+        self.assertEqual(unit_sizes(facts), {"web": 0.75, ".": 0.25})
+        self.assertEqual(sizes(facts), {("C", "web"): 1.0, ("C", "."): 1.0})
+        alone = Facts((SourceFile(origin=Origin(path="a.c"), language="C", lines=4),))
+        self.assertEqual(unit_sizes(alone), {".": 1.0})
+
+    def test_test_data_content_has_a_floor_share_in_its_own_unit(self) -> None:
+        """XSLT found in `tests` (its own name tells) and in a unit's tests: no product lines, the floor."""
+        files = {"web/package.json": '{"name": "w"}\n', "web/index.js": "x = 1;\n" * 4}
+        files |= {
+            "web/tests/f.xsl": '<xsl:stylesheet version="1.0"/>\n',
+            "tests/g.xsl": '<xsl:stylesheet version="1.0"/>\n',
+        }
+        files["main.c"] = "int main(void) { return 0; }\n"
+        with temp_project(files) as root:
+            shares = sizes(make_context(root).facts)
+        self.assertEqual((shares[("XML schemas", "web")], shares[("XML schemas", ".")]), (0.0, 0.0))
+
     def test_a_project_with_no_product_lines_has_no_unit_shares(self) -> None:
         with temp_project({"src/main.rs": "", "Cargo.toml": ""}) as root:
             self.assertEqual(unit_sizes(make_context(root).facts), {})
@@ -874,6 +1132,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: ruff check .
         continue-on-error: true
+      - run: taplo check
 """
 _LABELLER = """on:
   pull_request_target:
@@ -908,7 +1167,7 @@ class UnknownFloorTests(unittest.TestCase):
         self.assertEqual(with_labeller["percent"], without["percent"])
 
     def test_an_unknown_slot_fills_its_floor_and_lacks_the_rest_as_unknown(self) -> None:
-        unknown = Result(status=ERROR, message="not known", floor=0.5)
-        [cell] = scored(report("tests-run", ERROR, Placed(ecosystem="C++", unit=".", result=unknown))).cells
+        unknown = Result(status=UNKNOWN, message="not known", floor=0.5)
+        [cell] = scored(report("tests-run", UNKNOWN, Placed(ecosystem="C++", unit=".", result=unknown))).cells
         self.assertEqual(cell.filled, 1.0)  # half of its 2 slots
         self.assertEqual({cause: lost for cause, lost in cell.lacks() if lost}, {"unknown": 1.0})

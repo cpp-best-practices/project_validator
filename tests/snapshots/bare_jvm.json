@@ -86,7 +86,9 @@
             "committed": [
               "target/"
             ],
+            "inside": 1,
             "language": "Java",
+            "tracked": 3,
             "unit": "."
           }
         ]
@@ -195,7 +197,10 @@
             "branch": {
               "answer": "no",
               "gated": [],
-              "gates": {},
+              "gates": {
+                "JaCoCo": "jacoco:check or jacocoTestCoverageVerification with a BRANCH limit",
+                "Kover": "koverVerify with a BRANCH bound"
+              },
               "known": [
                 "jacoco:report or jacocoTestReport",
                 "koverXmlReport"
@@ -208,7 +213,10 @@
             "line": {
               "answer": "no",
               "gated": [],
-              "gates": {},
+              "gates": {
+                "JaCoCo": "jacoco:check or jacocoTestCoverageVerification with a limit",
+                "Kover": "koverVerify with a bound"
+              },
               "known": [
                 "jacoco:report or jacocoTestReport",
                 "koverXmlReport"
@@ -1155,14 +1163,6 @@
         "consider running SpotBugs (spotbugs-maven-plugin bound to check, or the com.github.spotbugs Gradle plugin), PMD (maven-pmd-plugin bound to check, or Gradle's pmd plugin), Checkstyle (maven-checkstyle-plugin bound to check, or Gradle's checkstyle plugin) or Error Prone (a compiler plugin, run by every build) in CI"
       ],
       "message": "no static analyzer runs",
-      "status": "FAIL"
-    },
-    "status-badges": {
-      "details": [
-        "add a CI status badge, e.g. ![ci](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)",
-        "add a quality badge: coverage (Codecov, Coveralls) or analysis (SonarCloud, Codacy, OpenSSF Scorecard)"
-      ],
-      "message": "no README",
       "status": "FAIL"
     },
     "tests-run": {

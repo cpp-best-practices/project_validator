@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import subprocess
 import tempfile
@@ -9,6 +11,7 @@ import textwrap
 import unittest
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar
@@ -16,12 +19,14 @@ from unittest import mock
 
 import project_validator
 from project_validator import policy_tables
+from project_validator.cli import main
 from project_validator.core import Check, Context, Options, Project, Result, Status
-from project_validator.ecosystems import BUILT_IN, C_FAMILY, Ecosystem, ecosystems_for, registered
+from project_validator.ecosystems import BUILT_IN, C_FAMILY, Ecosystem, ecosystems_for, registered, without
 from project_validator.ecosystems.c import C
 from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.file_formats import BINARY
 from project_validator.facts import Command, Facts, Origin, Unknown, resolved
+from project_validator.facts.build import Applies, BuildSetting
 from project_validator.facts.expansion import script_facts
 from project_validator.facts.jobs import Job
 from project_validator.facts.tools import known_tools
@@ -56,6 +61,15 @@ def calls(owner: object, name: str, action: Callable[[], object]) -> int:
     with mock.patch.object(owner, name, autospec=True, side_effect=getattr(owner, name)) as counted:
         action()
     return counted.call_count
+
+
+def earlier_score(folder: str, *arguments: str) -> Path:
+    """The JSON score of a run with `arguments`, written in `folder` for a later `--compare`."""
+    before = Path(folder) / "before.json"
+    with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()):
+        main([*arguments, "--format", "json", "--score"])
+    before.write_text(output.getvalue(), encoding="utf-8")
+    return before
 
 
 @contextmanager
@@ -126,7 +140,8 @@ def c_family_layouts_built_with(selected: Check, build_system: str) -> tuple[Pro
     return tuple(
         layout
         for layout in c_family_layouts(selected)
-        if CXX.used_build_systems(layout.build_systems)[0].name == build_system
+        if next((system.name for system in CXX.build_systems if system.name in layout.build_systems), "CMake")
+        == build_system
     )
 
 
@@ -181,7 +196,11 @@ def run_in_every_layout(
     for layout in layouts:
         with temp_project({**layout.files, **files}) as root:
             result = selected.run(make_context(root, options, auxiliary=auxiliary))
-        results[layout.name] = _without_formats(result, brought)
+            if (kept := _without_formats(result, brought)) is None:
+                # Several units of one ecosystem do not refold: judge again without the formats.
+                with without(brought):
+                    kept = selected.run(make_context(root, options, auxiliary=auxiliary))
+        results[layout.name] = kept
     expected = results[layouts[0].name]
     for name, result in results.items():
         with test.subTest(layout=name):
@@ -213,15 +232,15 @@ def _brought_formats(layout: ProjectLayout) -> frozenset[str]:
     return _BROUGHT[layout.name]
 
 
-def _without_formats(result: Result, labels: frozenset[str]) -> Result:
-    """`result` without the places of the ecosystems `labels`, refolded; unchanged when it has none of them or
-    a place of another unit."""
+def _without_formats(result: Result, labels: frozenset[str]) -> Result | None:
+    """`result` without the places of the ecosystems `labels`, refolded; unchanged when it has none of them, None
+    when an ecosystem kept has places in several units."""
     if not labels or not any(place.ecosystem in labels for place in result.places):
         return result
     kept = [place for place in result.places if place.ecosystem not in labels]
     by_label = {place.ecosystem: place.result for place in kept}
     if len(by_label) != len(kept):
-        return result
+        return None
     ecosystems = {ecosystem.label: ecosystem for ecosystem in registered()}
     return by_ecosystem({ecosystems[label]: found for label, found in by_label.items()})
 
@@ -262,7 +281,7 @@ OUTSIDE_TRIGGER = frozenset(
 def assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:
     """`expected` from CI `provider`, or an error where a trigger set outside the repository runs it (unknown)."""
     if provider in OUTSIDE_TRIGGER:
-        test.assertEqual(result.status, Status.ERROR, result)
+        test.assertEqual(result.status, Status.UNKNOWN, result)
     else:
         test.assertEqual(result, expected)
 
@@ -281,11 +300,13 @@ def run_as(
     return run_in_every_layout(test, selected, files, layouts, options, auxiliary)
 
 
-def run_in_layout(test: unittest.TestCase, name: str, selected: Check, files: Mapping[str, str]) -> Result:
+def run_in_layout(
+    test: unittest.TestCase, name: str, selected: Check, files: Mapping[str, str], options: Options | None = None
+) -> Result:
     """The result of `selected` in a project of the layout called `name` with `files` added."""
     layouts = tuple(layout for layout in PROJECT_LAYOUTS if layout.name == name)
     test.assertTrue(layouts, f"no layout is called {name}")
-    return run_in_every_layout(test, selected, files, layouts)
+    return run_in_every_layout(test, selected, files, layouts, options)
 
 
 class LayoutTestCase(unittest.TestCase):
@@ -299,6 +320,26 @@ class LayoutTestCase(unittest.TestCase):
 
     def _run(self, selected: Check, files: Mapping[str, str]) -> Result:
         return run_in_layout(self, self.layout, selected, files)
+
+
+def build_setting(
+    name: str,
+    value: str,
+    *,
+    path: str = "CMakeLists.txt",
+    build_system: str = "CMake",
+    target: str | None = None,
+    requires: frozenset[str] = frozenset(),
+) -> BuildSetting:
+    """A build setting read from `path`, as the build files' readers give it."""
+    return BuildSetting(
+        origin=Origin(path=path),
+        build_system=build_system,
+        name=name,
+        value=value,
+        applies=Applies(requires=requires),
+        target=target,
+    )
 
 
 def command(line: str, env: Mapping[str, str] = NO_FILES) -> Command:
@@ -588,3 +629,17 @@ def commit_all(root: Path) -> None:
     """Commit every file at `root`."""
     git_at(root, "add", "-A")
     git_at(root, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--no-gpg-sign", "-m", "c")
+
+
+@dataclass(frozen=True, slots=True)
+class Advised:
+    """Tools CI runs that cannot fail a check, and tools that check nothing, each with why."""
+
+    tools: tuple[tuple[str, str], ...]
+    inert: tuple[tuple[str, str], ...] = ()
+
+    def advised(self) -> tuple[tuple[str, str], ...]:
+        return self.tools
+
+    def inert_tools(self) -> tuple[tuple[str, str], ...]:
+        return self.inert

@@ -33,8 +33,7 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "primary": []
     },
     {
       "build_systems": [
@@ -65,6 +64,11 @@
       ],
       "origin": "target/",
       "output": "the target directory"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "build.sbt",
+      "reader": "scoverage"
     },
     {
       "kind": "ConfigurationFile",

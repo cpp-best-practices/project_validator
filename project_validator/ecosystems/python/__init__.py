@@ -31,6 +31,7 @@ from project_validator.facts.history import package_version_reader
 from project_validator.facts.licenses import declared_license_reader, toml_license
 from project_validator.facts.manifests import Unreadable, load_toml, nested, read_toml
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
+from project_validator.facts.paths import directory_of
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, ini_settings, toml_settings
@@ -73,15 +74,16 @@ BLACK_SETTINGS = SettingsReader(
 )
 
 
+# `ruff format`, and the ruff-format pre-commit hook, which applies it.
+RUFF_FORMATS = either(
+    flagged(("ruff", "format"), checks=("--check", "--diff", "--exit-non-zero-on-format")),
+    flagged(("ruff-format",), checks=()),
+)
 RUFF_FORMAT = format_tool(
     name="ruff format",
     languages=PYTHON_ONLY,
     can={Enforcement.CHECK: "ruff format --check", Enforcement.APPLY: "ruff format"},
-    # The ruff-format pre-commit hook applies it.
-    formats=either(
-        flagged(("ruff", "format"), checks=("--check", "--diff", "--exit-non-zero-on-format")),
-        flagged(("ruff-format",), checks=()),
-    ),
+    formats=RUFF_FORMATS,
     style=defined_by(settings=("ruff",)),
     reads=("ruff",),
 )
@@ -89,7 +91,7 @@ BLACK = format_tool(
     name="black",
     languages=PYTHON_ONLY,
     can={Enforcement.CHECK: "black --check", Enforcement.APPLY: "black"},
-    formats=flagged(("black",), checks=("--check", "--diff")),
+    formats=flagged(("black",), checks=("--check",), reports=("--diff",)),
     style=defined_by(settings=("black",)),
     reads=("black",),
 )
@@ -171,6 +173,7 @@ COVERAGE_FILES_SCOPE = Scoping(
     excludes=("run.omit",),
     how=ANCHORED,
     options=("--omit",),
+    include_options=("--include",),
 )
 
 # pytest reads its options from the first of these files with a pytest section.
@@ -201,22 +204,38 @@ def _branches(setting: Setting | None) -> bool:
     return setting is not None and (setting.value is True or str(setting.value).strip().lower() in _TRUE)
 
 
-def _lines_and(branch: bool, *read: Setting | None, reports: bool, gate: tuple[bool, str] = (False, "")) -> Run:
-    """Line (and, with `branch`, branch) coverage, reported when `reports`, gated per `gate` (on coverage.py's one
-    blended figure), with why the threshold gates nothing when it doesn't."""
+_COVDEFAULTS = re.compile(r"\bcovdefaults\b")
+_COVDEFAULTS_FAIL_UNDER = ("covdefaults' fail_under: 100", 100)
+
+
+def _covdefaults(command: Command, facts: Facts, named: str | None) -> Setting | None:
+    """The `run.plugins` setting loading covdefaults (#882), which turns on branch coverage and sets `fail_under` to
+    100 unless the configuration sets it."""
+    plugins = _coverage_settings(command, facts, named, "run.plugins")
+    return plugins if plugins is not None and _COVDEFAULTS.search(str(plugins.value)) else None
+
+
+def _lines_and(branch: bool, *read: Setting | None, gate: tuple[bool, str, str] | None = None) -> Run:
+    """Line (and, with `branch`, branch) coverage: measured, or with a `gate` reported and gated per it (on
+    coverage.py's one blended figure), with why the threshold gates nothing when it doesn't."""
     found = (Granularity.LINE, Granularity.BRANCH if branch else None)
     settings = [setting for setting in read if setting is not None]
-    if reports:
-        gates, ungated = gate
-        return reported(*found, gated=found if gates else (), read=settings, ungated=ungated)
-    return measured(*found, read=settings)
+    if gate is None:
+        return measured(*found, read=settings)
+    gates, ungated, unread = gate
+    return reported(*found, gated=found if gates else (), read=settings, ungated=ungated, unread=unread)
 
 
-def _gate(words: tuple[str, ...], option: str, threshold: Setting | None) -> tuple[bool, str]:
-    """Whether coverage.py's threshold gates (see `floors`), and why not: the option wins over `fail_under`."""
+def _gate(
+    words: tuple[str, ...], option: str, threshold: Setting | None, covdefaults: Setting | None
+) -> tuple[bool, str, str]:
+    """Whether coverage.py's threshold gates (see `floors`), and why not: the option wins over `fail_under`, which
+    wins over covdefaults' 100."""
     given = thresholds(words, option)
     if not given and threshold is not None:
         given = [(f"{threshold.key}: {threshold.value}", threshold.value)]
+    if not given and covdefaults is not None:
+        given = [_COVDEFAULTS_FAIL_UNDER]
     return floors(given)
 
 
@@ -224,23 +243,20 @@ def _coverage_py(command: Command, facts: Facts) -> Run | None:
     """`coverage run` measures; `coverage report` (or `xml`, `json`, ...) reports, gating on `--fail-under` or
     `fail_under`."""
     argv = resolved(command)
+    named = next(iter(_named_rcfile(command)), None)
+    setting, covdefaults = _coverage_settings(command, facts, named), _covdefaults(command, facts, named)
+    configured = _branches(setting) or covdefaults is not None
     if starts_with(argv, ("coverage", "run")):
-        branch = has_option(argv, "--branch") or _branches(_coverage_setting(command, facts, "run.branch"))
-        return _lines_and(branch, _coverage_setting(command, facts, "run.branch"), reports=False)
+        return _lines_and(has_option(argv, "--branch") or configured, setting, covdefaults)
     if not starts_with(argv, *(("coverage", report) for report in ("report", "xml", "json", "html", "lcov"))):
         return None
-    branch = _branches(_coverage_setting(command, facts, "run.branch")) or any(
+    branch = configured or any(
         starts_with(resolved(run), ("coverage", "run")) and has_option(resolved(run), "--branch")
         for run in facts.where(Command, job=command.job)
     )
-    threshold = _coverage_setting(command, facts, "report.fail_under")
-    gate = _gate(argv, "--fail-under", threshold)
-    return _lines_and(branch, _coverage_setting(command, facts, "run.branch"), threshold, reports=True, gate=gate)
-
-
-def _coverage_setting(command: Command, facts: Facts, key: str) -> Setting | None:
-    named = _named_rcfile(command)
-    return _coverage_settings(command, facts, named[0] if named else None, key)
+    threshold = _coverage_settings(command, facts, named, "report.fail_under")
+    gate = _gate(argv, "--fail-under", threshold, covdefaults)
+    return _lines_and(branch, setting, threshold, covdefaults, gate=gate)
 
 
 def _pytest_cov(command: Command, facts: Facts) -> Run | None:
@@ -254,12 +270,12 @@ def _pytest_cov(command: Command, facts: Facts) -> Run | None:
     words = (*argv, *(added if isinstance(added, tuple) else split_words(str(added))))
     if not has_option(words, "--cov"):
         return None
-    named = [joined(command.directory, path) for path in option_values(tuple(words), "--cov-config")]
-    setting = _coverage_settings(command, facts, named[0] if named else None)
-    threshold = _coverage_settings(command, facts, named[0] if named else None, "report.fail_under")
-    gate = _gate(tuple(words), "--cov-fail-under", threshold)
-    branch = has_option(words, "--cov-branch") or _branches(setting)
-    return _lines_and(branch, setting, addopts, threshold, reports=True, gate=gate)
+    named = next((joined(command.directory, path) for path in option_values(tuple(words), "--cov-config")), None)
+    setting, covdefaults = _coverage_settings(command, facts, named), _covdefaults(command, facts, named)
+    threshold = _coverage_settings(command, facts, named, "report.fail_under")
+    gate = _gate(tuple(words), "--cov-fail-under", threshold, covdefaults)
+    branch = has_option(words, "--cov-branch") or _branches(setting) or covdefaults is not None
+    return _lines_and(branch, setting, addopts, threshold, covdefaults, gate=gate)
 
 
 COVERAGE_PY = coverage_tool(
@@ -405,6 +421,16 @@ UNITTEST_MODULES = test_runner(
     how="",
     runs=lambda _command, _facts: None,
     tests=tests_of(UNITTEST_CASES.name),
+)
+# Stubs are tested by mypy's stubtest against the module at runtime (docs/rules.md section 4): its tests are the stubs.
+STUB_FILES = TestFiles(name="stubs (*.pyi) stubtest checks", languages=PYTHON_ONLY, path=re.compile(r"\.pyi$"))
+# `python -m mypy.stubtest` runs as `mypy.stubtest` (see PYTHON_MODULES). Never suggested: it tests stubs only.
+STUBTEST = test_runner(
+    name="stubtest",
+    languages=PYTHON_ONLY,
+    how="",
+    runs=_runs_tests("stubtest", "mypy.stubtest"),
+    tests=tests_of(STUB_FILES.name, own_runs=True),
 )
 # nox sessions are Python code we do not read: a nox run is taken to run the tests.
 NOX = test_runner(
@@ -623,7 +649,7 @@ def _code_elsewhere(project: Project) -> dict[str, tuple[str, ...]]:
     for path in project.files():
         if PurePosixPath(path).name != "pyproject.toml":
             continue
-        directory = str(PurePosixPath(path).parent)
+        directory = directory_of(path)
         manifest = read_toml(project.read_text(path))
         if isinstance(manifest, Unreadable):
             continue

@@ -54,8 +54,11 @@ class CiLintTests(unittest.TestCase):
 
     def test_a_pre_commit_hook_counts(self) -> None:
         hooks = "repos:\n  - repo: https://github.com/woodruffw/zizmor-pre-commit\n    hooks:\n      - id: zizmor\n"
-        result = _run({GITHUB_WORKFLOW: "jobs: {}\n", ".pre-commit-config.yaml": hooks})
+        result = _run({**github_steps("run: pre-commit run --all-files"), ".pre-commit-config.yaml": hooks})
         self.assertEqual(result, Result.passed("CI lints its configuration (GitHub Actions: zizmor)"))
+        # Where CI does not run it, it runs only on developers' machines (#809).
+        result = _run({GITHUB_WORKFLOW: "jobs: {}\n", ".pre-commit-config.yaml": hooks})
+        self.assertEqual(result.status, Status.FAIL)
 
     def test_fails_naming_each_provider_left_unlinted(self) -> None:
         self.assertEqual(
@@ -89,6 +92,6 @@ class CiLintUnknownTests(unittest.TestCase):
             "Makefile": "lint:\n\t$(LINTER) .\n",
         }
         with temp_project(files) as root:
-            self.assertEqual(ci_lint.run(make_context(root)).status, Status.ERROR)
+            self.assertEqual(ci_lint.run(make_context(root)).status, Status.UNKNOWN)
             allowed = ci_lint.run(make_context(root, Options(allow_unknown=True)))
         self.assertEqual(allowed, Result.failed("CI does not lint its GitHub Actions configuration", GITHUB_HINT))

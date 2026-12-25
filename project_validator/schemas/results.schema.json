@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/cpp-best-practices/project_validator/main/project_validator/schemas/results.schema.json",
+  "$id": "https://raw.githubusercontent.com/found-empty/emptyproof/main/project_validator/schemas/results.schema.json",
   "title": "project_validator --format json",
   "description": "Each check's result with its places, what is shown without being judged (about), the score with --score, and what changed since an earlier score with --compare. A place is an ecosystem (\"\" for the whole project's own gates) in a unit (\".\" for the project's root, \"\" for the whole project). Each check, place and next step has a stable id (docs/architecture.md, \"Ids and locations\"), which the HTML report and the Markdown use as their anchors.",
   "type": "object",
@@ -9,7 +9,7 @@
       "const": "results"
     },
     "version": {
-      "const": "7"
+      "const": "10"
     },
     "results": {
       "type": "array",
@@ -34,8 +34,8 @@
   "additionalProperties": false,
   "$defs": {
     "status": {
-      "description": "A result's status: SKIP (does not apply), PASS, WARN, FAIL, or ERROR (the answer is unknown).",
-      "enum": ["PASS", "WARN", "FAIL", "ERROR", "SKIP"]
+      "description": "A result's status: SKIP (does not apply), PASS, WARN, UNKNOWN (the answer is not known; ranks below FAIL), or FAIL.",
+      "enum": ["PASS", "WARN", "FAIL", "UNKNOWN", "SKIP"]
     },
     "tier": {
       "description": "What a score slot is: a language's core gate, an auxiliary one (code --auxiliary names), or the whole project's.",
@@ -44,16 +44,23 @@
     "cause": {
       "description": "Why a slot loses points.",
       "enum": [
-        "failing",
-        "unknown",
-        "rest",
-        "lines",
-        "weaker",
-        "property",
-        "warning",
         "after-merge",
-        "label",
+        "labelled-pr",
+        "alert-threshold",
         "unproven",
+        "report-only",
+        "by-hand",
+        "cant-fail",
+        "absent",
+        "core-only",
+        "turned-down",
+        "line-coverage",
+        "off-repo-rules",
+        "weaker-tool",
+        "fix-mode",
+        "new-findings-only",
+        "fuzz-only-sanitizer",
+        "unknown",
         "reach",
         "turned-off",
         "found"
@@ -237,7 +244,7 @@
           }
         },
         "scope": {
-          "description": "What decided which code was judged, when anything did: the repository file's auxiliary and test-data entries (path to reason) and the lists given on the command line. --compare refuses scores whose paths differ.",
+          "description": "What decided which code and checks were judged, when anything did: the repository file's auxiliary and test-data entries (path to reason) and the lists given on the command line (--only and --skip included). --compare refuses scores whose lists differ.",
           "type": "object",
           "properties": {
             "auxiliary": { "type": "object", "additionalProperties": { "type": "string" } },

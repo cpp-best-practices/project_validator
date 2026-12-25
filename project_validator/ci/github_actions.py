@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, cast
 from project_validator import policy_tables, remote, yaml_support
 from project_validator.ci import REPOSITORY, CiProvider, Load, ci_linter, step_references, strings
 from project_validator.ci.github_expressions import Known, evaluate, rendered, requirement
+from project_validator.ci.merge_timing import named_branches
 from project_validator.facts import (
     NOTHING,
     ActionStep,
@@ -23,9 +24,10 @@ from project_validator.facts import (
     Fact,
     Location,
     Origin,
+    PartlyRead,
     Unknown,
 )
-from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, only_fails, shell_of
+from project_validator.facts.exit_status import BY_HAND, ERREXIT, STRICT, Shell, only_fails, shell_of
 from project_validator.facts.expansion import (
     ELSEWHERE,
     OUTSIDE,
@@ -45,6 +47,7 @@ from project_validator.limits import COMPOSITE_ACTIONS, REUSABLE_WORKFLOWS
 from project_validator.platforms import detect_operating_systems, runner_architecture
 from project_validator.templates import SHELL, Reference, Syntax, known
 from project_validator.text import pattern
+from project_validator.yaml_support import YamlError, items, one_or_many, scalar
 
 if TYPE_CHECKING:
     from project_validator.core import Project
@@ -379,9 +382,8 @@ class _Combination:
 
     def substituted(self, value: object) -> dict[str, str]:
         """A mapping's values substituted; a mapping the matrix holds (`env: ${{ matrix.platform.env }}`) too."""
-        if isinstance(value, str) and (named := _MATRIX_VALUE.fullmatch(value.strip())):
-            found = nested(self.combination, *named[1].split("."))
-            value = found if isinstance(found, Mapping) else value
+        if isinstance(value, str) and (named := _MATRIX.pattern.fullmatch(value.strip())):
+            value = nested(self.combination, *named["name"].split("."))  # `strings` reads only a mapping
         return {key: self.substitute(text) for key, text in strings(value).items()}
 
     def optional(self, value: object) -> str | None:
@@ -625,8 +627,6 @@ class _Combination:
         return None
 
 
-# A whole value naming a matrix entry (`${{ matrix.platform.env }}`).
-_MATRIX_VALUE = re.compile(r"\$\{\{\s*matrix\.([\w.-]+)\s*\}\}")
 _INPUTS = Syntax(re.compile(r"\$\{\{\s*inputs\.(?P<name>[\w-]+)\s*\}\}"))
 
 
@@ -645,11 +645,7 @@ def _input_defaults(inputs: object) -> dict[str, str]:
     if not isinstance(inputs, Mapping):
         return {}
     found = ((name, spec.get("default")) for name, spec in inputs.items() if isinstance(spec, Mapping))
-    return {
-        str(name): str(default).lower() if isinstance(default, bool) else str(default)
-        for name, default in found
-        if default is not None
-    }
+    return {str(name): scalar(default) for name, default in found if default is not None}
 
 
 # An expression using a composite action's inputs (`${{ inputs.shell != '' && inputs.shell || 'bash' }}`).
@@ -680,9 +676,14 @@ def _with_inputs[T](value: T, inputs: Mapping[str, str], known: Known | None = N
     return value
 
 
+def _on(document: Mapping[object, object]) -> object:
+    """A workflow's `on:` (YAML 1.1 reads a bare `on` as true)."""
+    return document.get("on", document.get(True))
+
+
 def _triggers(document: Mapping[object, object]) -> list[str]:
     """The events a workflow runs on."""
-    triggers = document.get("on", document.get(True))  # YAML 1.1 reads a bare `on` as true
+    triggers = _on(document)
     names = [triggers] if isinstance(triggers, str) else list(triggers) if isinstance(triggers, (list, Mapping)) else []
     return [str(name) for name in names]
 
@@ -692,31 +693,15 @@ def _only_called(document: Mapping[object, object]) -> bool:
     return _triggers(document) == ["workflow_call"]
 
 
-# Comment and issue events: a workflow run only on them checks no push.
-_CONVERSATION_EVENTS = frozenset(
-    {"issue_comment", "issues", "pull_request_review_comment", "discussion", "discussion_comment"}
-)
+_TRIGGERS = policy_tables.load("ci_triggers")
+# Comment and issue events: a workflow run only on them checks no push (policy/ci_triggers.toml).
+_CONVERSATION_EVENTS = frozenset(_TRIGGERS["conversation_events"])
 
 
-# When a job runs (ground-truth rule 5): before merge counts; after merge (`AFTER_MERGE`) only warns; by hand only
+# When a job runs (docs/rules.md section 5): before merge counts; after merge (`AFTER_MERGE`) only warns; by hand only
 # counts for nothing.
-BY_HAND = "it runs only by hand"
 _BEFORE_MERGE_EVENTS = frozenset({"pull_request", "pull_request_target", "merge_group"})
 _BY_HAND_EVENTS = frozenset({"workflow_dispatch", "repository_dispatch"})
-# Branch names that are the default or a release line: a push only to them runs after merge.
-_MERGED_BRANCH = re.compile(
-    r"^(main|master|trunk|develop|development|dev|stable|next|default|gh-pages|"
-    r"(release|releases|rel|support|maint|maintenance|hotfix|v?\d)[\w./*-]*)$"
-)
-
-
-# What makes an entry of a branch filter a pattern (GitHub's filter syntax). An entry with none names one branch.
-_BRANCH_PATTERN = re.compile(r"[*?+\[]")
-
-
-def _one_branch(name: str) -> bool:
-    """Whether a branch filter's entry takes no work branches: a default or release branch, or one branch by name."""
-    return bool(_MERGED_BRANCH.match(name)) or not _BRANCH_PATTERN.search(name)
 
 
 def _branches_merged(push: object) -> bool:
@@ -727,15 +712,15 @@ def _branches_merged(push: object) -> bool:
     branches = push.get("branches")
     if branches is None:
         return "tags" in push and "branches-ignore" not in push
-    listed = [branches] if isinstance(branches, str) else branches if isinstance(branches, list) else []
+    listed = [branches] if isinstance(branches, str) else items(branches)  # a mapping names no branch
     # An entry that takes branches away (`!name`) adds none.
     names = [name for name in (str(entry).strip() for entry in listed) if not name.startswith("!")]
-    return bool(names) and all(map(_one_branch, names))
+    return named_branches(names)
 
 
 def _any_branch_pushed(document: Mapping[object, object]) -> bool:
     """Whether a push to any branch runs the workflow, not only one to named branches or of tags."""
-    triggers = document.get("on", document.get(True))
+    triggers = _on(document)
     pushed = triggers.get("push") if isinstance(triggers, Mapping) else None
     return "push" in _triggers(document) and not _branches_merged(pushed)
 
@@ -756,35 +741,19 @@ def timing(document: Mapping[object, object]) -> str:
 
 # Pull request activity that changes no code (upstream #587): a workflow run only on it checks no change.
 _PULL_REQUEST_EVENTS = frozenset({"pull_request", "pull_request_target"})
-_CODELESS_ACTIVITY = frozenset(
-    {
-        "labeled",
-        "unlabeled",
-        "assigned",
-        "unassigned",
-        "review_requested",
-        "review_request_removed",
-        "milestoned",
-        "demilestoned",
-        "locked",
-        "unlocked",
-        "closed",
-    }
-)
+_CODELESS_ACTIVITY = frozenset(_TRIGGERS["codeless_activity"])
 
 
 def _codeless(name: str, triggers: object) -> bool:
     """Whether trigger `name` fires only on activity that changes no code (`pull_request_target: types: [labeled]`)."""
-    if name not in _PULL_REQUEST_EVENTS or not isinstance(triggers, Mapping):
+    if name not in _PULL_REQUEST_EVENTS:
         return False
-    found = triggers.get(name)
-    types = found.get("types") if isinstance(found, Mapping) else None
-    listed = [types] if isinstance(types, str) else types if isinstance(types, list) else []
-    return bool(listed) and {str(kind) for kind in listed} <= _CODELESS_ACTIVITY
+    listed = _types(name, triggers)
+    return bool(listed) and listed <= _CODELESS_ACTIVITY
 
 
 # A workflow run only when a pull request is labelled runs before merge, but only on the pull requests someone labels:
-# it warns (ground-truth rule 5): `ON_LABEL`. The label is named from the jobs' `if:`.
+# it warns (docs/rules.md section 5): `ON_LABEL`. The label is named from the jobs' `if:`.
 _LABEL_TESTS = (
     re.compile(r"labels\.\*\.name\s*,\s*['\"]([^'\"]+)['\"]"),
     re.compile(r"label\.name\s*==\s*['\"]([^'\"]+)['\"]"),
@@ -794,7 +763,7 @@ _LABEL_TESTS = (
 def _types(name: str, triggers: object) -> set[str]:
     found = triggers.get(name) if isinstance(triggers, Mapping) else None
     types = found.get("types") if isinstance(found, Mapping) else None
-    return {str(kind) for kind in ([types] if isinstance(types, str) else types if isinstance(types, list) else [])}
+    return {str(kind) for kind in one_or_many(types)}
 
 
 def _strings(value: object) -> Iterator[str]:
@@ -817,7 +786,7 @@ def _base_only(document: Mapping[object, object]) -> bool:
 
 def labelled(document: Mapping[object, object]) -> str:
     """`ON_LABEL` with the labels its jobs test, when the workflow runs only as pull requests are labelled, else ""."""
-    names, triggers = _triggers(document), document.get("on", document.get(True))
+    names, triggers = _triggers(document), _on(document)
     if not names or not all(_codeless(name, triggers) and "labeled" in _types(name, triggers) for name in names):
         return ""
     texts = list(_strings(document.get("jobs")))
@@ -844,16 +813,17 @@ def _adds(step: object, label: str) -> bool:
 
 
 def _labelling(project: Project, label: str) -> tuple[bool, str]:
-    """(whether every pull request gets `label` automatically, the files that add it to some, joined, or "")."""
+    """(whether every pull request gets `label` automatically, the files that add it to some, joined, or ""). A file
+    that does not parse adds no label (`_unparsed_labellers` notes a labeler; the CI reader, a workflow)."""
     for path in _LABELLERS:
-        if project.exists(path) and isinstance(rules := yaml_support.load(project.read_text(path)), Mapping):
+        if project.exists(path) and isinstance(rules := yaml_support.loaded(project.read_text(path)), Mapping):
             found = rules.get(label)
             if found is not None:
                 return any(text.strip() in ("**", "**/*", "*") for text in _strings(found)), path
     adding = (
         path
         for path in project.files_in(".github/workflows", (".yml", ".yaml"))
-        if any(_adds(step, label) for step in _workflow_steps(yaml_support.load(project.read_text(path))))
+        if any(_adds(step, label) for step in _workflow_steps(yaml_support.loaded(project.read_text(path))))
     )
     return False, " and ".join(adding)
 
@@ -867,22 +837,37 @@ def _workflow_steps(document: object) -> Iterator[object]:
     return (step for found in lists if isinstance(found, list) for step in found)
 
 
+def _unparsed_labellers(project: Project) -> Iterator[PartlyRead]:
+    """A labeler file that does not parse: it adds no label (#834)."""
+    for path in _LABELLERS:
+        if project.exists(path) and isinstance(error := yaml_support.loaded(project.read_text(path)), YamlError):
+            yield PartlyRead(origin=Origin(path=path), subject=f"the labels {path} adds", reason=str(error))
+
+
 def relabelled(project: Project, facts: Iterable[Fact]) -> Iterator[Fact]:
     """`facts`, with runs only on a label that a labeler adds to every pull request counted as gating, and noting the
-    workflow or labeler that adds it to some."""
+    workflow or labeler that adds it to some, and a labeler that does not parse once one is looked in."""
     cache: dict[str, tuple[bool, str]] = {}
+    yield from _relabelled(project, facts, cache)
+    if cache:
+        yield from _unparsed_labellers(project)
+
+
+def _relabelled(project: Project, facts: Iterable[Fact], cache: dict[str, tuple[bool, str]]) -> Iterator[Fact]:
+    """`relabelled`'s facts, each label looked up once in `cache`."""
     for fact in facts:
-        advisory = getattr(fact, "advisory", "")
-        if not advisory.startswith(ON_LABEL) or "(" in advisory:
+        advisory = getattr(fact, "advisory", None)
+        if not isinstance(advisory, str) or not advisory.startswith(ON_LABEL):
             yield fact
             continue
+        advised = cast("Any", fact)  # pragma: no mutate (a cast only informs the types: a fact with an `advisory`)
         labels = re.findall(r"'([^']+)'", advisory)
         found = [cache.setdefault(label, _labelling(project, label)) for label in labels]
         if found and any(every for every, _ in found):
-            yield replace(cast("Any", fact), advisory="")  # labelled on every pull request: it gates
+            yield replace(advised, advisory="")  # labelled on every pull request: it gates
         elif files := sorted({path for _, path in found if path}):
             said = f"{advisory} (by hand, or by {' and '.join(files)} on its own pull requests)"
-            yield replace(cast("Any", fact), advisory=said)  # a fact with an `advisory` (see the start of the loop)
+            yield replace(advised, advisory=said)
         else:
             yield fact
 
@@ -994,7 +979,7 @@ def _at_root(fact: Command, moved: tuple[str, ...]) -> Command:
 def _conversational(document: Mapping[object, object]) -> str:
     """Why no step can fail a push or pull request when the workflow runs only on comments, issues, or pull request
     activity that changes no code, else ""."""
-    names, triggers = _triggers(document), document.get("on", document.get(True))
+    names, triggers = _triggers(document), _on(document)
     quiet = names and all(name in _CONVERSATION_EVENTS or _codeless(name, triggers) for name in names)
     return f"on: {', '.join(names)}" if quiet else ""
 
@@ -1041,11 +1026,13 @@ def workflow_facts(
     inputs: Mapping[str, str] = NOTHING,
     chain: Chain | None = None,
     inherited: str = "",
+    base_only: bool = False,
 ) -> Iterator[Fact]:
     """The jobs of a workflow, one per matrix combination, with their commands and actions.
 
     A call to a local reusable workflow runs its jobs (via `load`) per calling combination, with the passed `inputs`;
-    a remote one is unknown. `caller` names the calling jobs and `chain` the workflows on the way here.
+    a remote one is unknown. `caller` names the calling jobs and `chain` the workflows on the way here; `base_only`,
+    that the caller runs before merge only on pull_request_target.
     """
     if not isinstance(document, Mapping) or not isinstance(jobs := document.get("jobs"), Mapping):
         return
@@ -1055,14 +1042,71 @@ def workflow_facts(
         yield from _trigger_facts(path, document)
     # A called workflow has no reason of its own: it names `workflow_call`, which each of the reasons rules out.
     advisory = inherited or _cannot_gate(document)
+    base_only = base_only or (not caller and _base_only(document))
+    called = _Called(load, caller, inputs, chain or Chain.start(path))
     for job_id, job in jobs.items():
-        if not isinstance(job, Mapping):
-            continue
-        if "uses" not in job:
-            found = _job_facts(path, str(job_id), job, document, caller, load, inputs, advisory)
-        else:
-            found = _reusable_facts(path, str(job_id), job, load, caller, inputs, chain or Chain.start(path), advisory)
-        yield from _gate_hiding_dropped(found, advisory, job, document)
+        if isinstance(job, Mapping):
+            yield from _jobs_facts(path, str(job_id), job, document, called, advisory, base_only=base_only)
+
+
+@dataclass(frozen=True, slots=True)
+class _Called:
+    """How a workflow is read: `load` for local actions and workflows, and, for a called one, the calling jobs, the
+    inputs they pass and the workflows on the way here."""
+
+    load: Load | None
+    caller: str
+    inputs: Mapping[str, str]
+    chain: Chain
+
+
+def _jobs_facts(
+    path: str,
+    job_id: str,
+    job: Mapping[Any, Any],
+    document: Mapping[Any, Any],
+    called: _Called,
+    advisory: str,
+    *,
+    base_only: bool,
+) -> Iterator[Fact]:
+    """The facts of one job of a workflow, or of the jobs it calls."""
+    load, caller, inputs = called.load, called.caller, called.inputs
+    if "uses" not in job:
+        own = _job_advisory(advisory, job, base_only=base_only)
+        found = _job_facts(path, job_id, job, document, caller, load, inputs, own)
+    else:
+        own = advisory
+        found = _reusable_facts(path, job_id, job, load, caller, inputs, called.chain, advisory, base_only=base_only)
+    yield from _gate_hiding_dropped(found, own, job, document)
+
+
+# Why a job run on pull_request_target alone checks no change, and what checks it out: `actions/checkout` with `ref:`
+# the head sha, head ref or a pull request ref, a `git fetch` of one, or `gh pr checkout` of one (rules §5).
+WITHOUT_CHANGE = "it runs on pull_request_target without the pull request's code"
+_CHANGE_REF = re.compile(
+    r"github\.event\.pull_request\.(?:head\.(?:sha|ref)|merge_commit_sha)|github\.head_ref"
+    r"|\bpull/(?:\$\{\{[^}]*\}\}|[\w.-]+)/(?:head|merge)\b"
+)
+_GH_PR_CHECKOUT = re.compile(r"\bgh\s+pr\s+checkout\s+[^\s;&|-]")
+
+
+def _fetches_change(step: Mapping[object, object]) -> bool:
+    """Whether a step checks out the pull request's code (see `WITHOUT_CHANGE`)."""
+    given, run = step.get("with"), step.get("run")
+    if str(step.get("uses")).startswith("actions/checkout@") and isinstance(given, Mapping):
+        return bool(_CHANGE_REF.search(str(given.get("ref"))))
+    fetched = isinstance(run, str) and "git fetch" in run and bool(_CHANGE_REF.search(run))
+    return fetched or (isinstance(run, str) and bool(_GH_PR_CHECKOUT.search(run)))
+
+
+def _job_advisory(advisory: str, job: Mapping[str, object], *, base_only: bool) -> str:
+    """Why a job's steps cannot gate: the workflow's reason, else, run before merge only on pull_request_target,
+    that it does not check out the change (#805)."""
+    steps = job.get("steps")
+    listed = steps if isinstance(steps, list) else ()
+    found = any(isinstance(step, Mapping) and _fetches_change(step) for step in listed)
+    return advisory or (WITHOUT_CHANGE if base_only and not found else "")
 
 
 def _cannot_gate(document: Mapping[object, object]) -> str:
@@ -1092,7 +1136,9 @@ def _reusable_facts(
     caller: str,
     inputs: Mapping[str, str],
     chain: Chain,
-    inherited: str = "",
+    inherited: str,
+    *,
+    base_only: bool,
 ) -> Iterator[Fact]:
     """The jobs of the reusable workflow `job_id` calls, per call (`_calls`); unknown if unread, unless a known action
     models it, making the call a step."""
@@ -1111,7 +1157,7 @@ def _reusable_facts(
         return  # the same jobs, read where they run before merge on their own
     for label, passed in _calls(job, target, inputs):
         identity = f"{caller}{path}:{job_id}{label} → "
-        yield from workflow_facts(reached.paths[-1], target, load, identity, passed, reached, inherited)
+        yield from workflow_facts(reached.paths[-1], target, load, identity, passed, reached, inherited, base_only)
 
 
 def _read_alone(path: str, called: object) -> bool:
@@ -1119,12 +1165,12 @@ def _read_alone(path: str, called: object) -> bool:
     no inputs then runs the same jobs again."""
     if remote.is_remote(path) or not isinstance(called, Mapping):
         return False
-    triggers = called.get("on", called.get(True))
+    triggers = _on(called)
     if isinstance(triggers, Mapping):
         triggers = {name: value for name, value in triggers.items() if name != "workflow_call"}
     elif isinstance(triggers, (str, list)):
-        triggers = [name for name in ([triggers] if isinstance(triggers, str) else triggers) if name != "workflow_call"]
-    alone = {**{key: value for key, value in called.items() if key not in ("on", True)}, "on": triggers}
+        triggers = [name for name in one_or_many(triggers) if name != "workflow_call"]
+    alone = {**called, "on": triggers}  # `_on` reads `on` before YAML 1.1's `True`
     return bool(_triggers(alone)) and not _cannot_gate(alone)
 
 
@@ -1168,12 +1214,21 @@ def _calls(
     its evaluated `with:` inputs over the declared defaults. A computed matrix makes one call."""
     strategy = job.get("strategy")
     combinations = expand_matrix(strategy.get("matrix") if isinstance(strategy, Mapping) else None) or [{}]
-    triggers = called.get("on", called.get(True)) if isinstance(called, Mapping) else None
+    triggers = _on(called) if isinstance(called, Mapping) else None
     declared = triggers.get("workflow_call") if isinstance(triggers, Mapping) else None
     defaults = _input_defaults(declared.get("inputs") if isinstance(declared, Mapping) else None)
     for index, combination in enumerate(combinations):
+        known = Known(
+            os="unknown",  # pragma: no mutate (no runner is known: any name but an OS's reads the same)
+            matrix=combination,
+            env={},
+            inputs=inputs,
+        )
         context = _Combination(
-            Origin(path=""), "", combination, known=Known(os="unknown", matrix=combination, env={}, inputs=inputs)
+            Origin(path=""),  # pragma: no mutate (only `substituted` is used)
+            "",  # pragma: no mutate (only `substituted` is used)
+            combination,
+            known=known,
         )
         label = "" if len(combinations) == 1 else f"[{index}]"
         passed = context.substituted(job.get("with"))
@@ -1220,10 +1275,6 @@ def _uses_at(steps: object, at: Location) -> list[tuple[str, Location]]:
     ]
 
 
-def _uses(steps: object) -> list[str]:
-    return [reference for reference, _ in _uses_at(steps, ())]
-
-
 def action_references_at(document: object) -> list[tuple[str, Location]]:
     """Every reusable workflow (`jobs.<id>.uses`) and action (`jobs.<id>.steps[*].uses`) a workflow uses, with its
     location."""
@@ -1233,11 +1284,6 @@ def action_references_at(document: object) -> list[tuple[str, Location]]:
     calls = [(str(job["uses"]).strip(), ("jobs", job_id, "uses")) for job_id, job in found.items() if "uses" in job]
     steps = [step for job_id, job in found.items() for step in _uses_at(job.get("steps"), ("jobs", job_id, "steps"))]
     return [*calls, *steps]
-
-
-def action_references(document: object) -> list[str]:
-    """Every reusable workflow (`jobs.<id>.uses`) and action (`jobs.<id>.steps[*].uses`) a workflow uses."""
-    return [reference for reference, _ in action_references_at(document)]
 
 
 ACTIONLINT = ci_linter(

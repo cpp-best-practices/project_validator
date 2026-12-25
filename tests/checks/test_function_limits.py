@@ -90,11 +90,13 @@ class FunctionLimitsTests(unittest.TestCase):
     def test_lizard_in_any_ci_counts(self) -> None:
         for provider in CI_FILES:
             with self.subTest(ci=provider):
-                expected = Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS
+                expected = Status.UNKNOWN if provider in OUTSIDE_TRIGGER else Status.PASS
                 self.assertEqual(self._run(ci_running(provider, "lizard -L 60 src")).status, expected)
 
     def test_lizard_without_a_length_limit_does_not_count(self) -> None:
-        for command in ("lizard src", "lizard -l cpp src", "lizard -C 10 src", "lizard -L many", "lizard -T ccn=5"):
+        # A limit that is no number (`-L many`) is unknown instead (#812).
+        self.assertEqual(self._run(github_job("x", "lizard -L many")).status, Status.UNKNOWN)
+        for command in ("lizard src", "lizard -l cpp src", "lizard -C 10 src", "lizard -T ccn=5"):
             with self.subTest(command=command):
                 self.assertEqual(
                     self._run(github_job("x", command)),
@@ -140,7 +142,7 @@ class FunctionLimitsTests(unittest.TestCase):
             with self.subTest(ci=provider):
                 # (A command no layout expands: `make` builds CMake's targets where CMake configures in place.)
                 result = self._run(ci_running(provider, "echo lint"))
-                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(result.status, Status.UNKNOWN)
                 self.assertEqual(
                     result.message,
                     "whether CI limits function length is unknown: some of what it runs could not be read",
@@ -185,7 +187,7 @@ class FunctionLimitsTests(unittest.TestCase):
 
     def test_an_unreadable_clang_tidy_file_is_unknown(self) -> None:
         result = self._run({".clang-tidy": "Checks: [\n", **RUNS_CLANG_TIDY})
-        self.assertEqual(result.status, Status.ERROR)
+        self.assertEqual(result.status, Status.UNKNOWN)
         self.assertIn("not read: the clang-tidy settings", result.details[0])
 
     def test_a_language_no_known_tool_measures_is_skipped(self) -> None:
@@ -194,6 +196,94 @@ class FunctionLimitsTests(unittest.TestCase):
             judge_limits(answer, allow_unknown=False),
             Result(status=Status.SKIP, message="no known tool limits the length of Lang functions"),
         )
+
+
+class CommandLineSettingsTests(unittest.TestCase):
+    """clang-tidy's settings given on its command line count as a .clang-tidy's do (upstream #792)."""
+
+    CONFIG = (
+        'run-clang-tidy -p build -config=\'{Checks: "readability-function-size", '
+        "CheckOptions: {readability-function-size.LineThreshold: 50}}'"
+    )
+
+    def _run(self, files: dict[str, str]) -> Result:
+        return run_in_every_layout(self, function_limits, files, c_family_layouts_built_with(function_limits, "CMake"))
+
+    def test_a_config_on_the_command_line_limits_function_length(self) -> None:
+        result = self._run(github_job("x", self.CONFIG))
+        self.assertEqual(result.status, Status.PASS)
+        self.assertIn("clang-tidy's readability-function-size", result.message)
+
+    def test_checks_on_the_command_line_are_added_to_the_file_s(self) -> None:
+        options = "CheckOptions:\n  - key: readability-function-size.LineThreshold\n    value: 80\n"
+        files = {".clang-tidy": f"Checks: '-*,bugprone-*'\n{options}"}
+        on = self._run({**files, **github_job("x", "run-clang-tidy -p build -checks=readability-function-size")})
+        self.assertEqual(on.status, Status.PASS)
+        off = self._run(
+            {".clang-tidy": CLANG_TIDY, **github_job("x", "run-clang-tidy -p build -checks=-readability-*")}
+        )
+        self.assertEqual(off, CLANG_TIDY_WITHOUT_LIMIT)
+
+    def test_a_config_replaces_the_file_s_options(self) -> None:
+        for config in (
+            '{Checks: "readability-function-size"}',
+            '{Checks: "readability-function-size", CheckOptions: {a.B: 1}}',
+        ):
+            with self.subTest(config=config):
+                steps = github_job("x", f"run-clang-tidy -p build --config='{config}'")
+                self.assertEqual(self._run({".clang-tidy": CLANG_TIDY, **steps}), CLANG_TIDY_WITHOUT_LIMIT)
+
+    def test_a_config_file_on_the_command_line_replaces_the_file_s(self) -> None:
+        """`--config-file=` reads the file it names, not a `.clang-tidy`."""
+        lax = CLANG_TIDY.replace("readability-function-size'", "bugprone-*'")
+        steps = github_job("x", "run-clang-tidy -p build --config-file=tidy/ci.yaml")
+        self.assertEqual(self._run({".clang-tidy": CLANG_TIDY, "tidy/ci.yaml": lax, **steps}), CLANG_TIDY_WITHOUT_LIMIT)
+        self.assertEqual(self._run({".clang-tidy": lax, "tidy/ci.yaml": CLANG_TIDY, **steps}).status, Status.PASS)
+        # Named with one dash, and from where the run is.
+        for line in (
+            "run-clang-tidy -p build -config-file=tidy/ci.yaml",
+            "cd tidy && clang-tidy --config-file=ci.yaml",
+        ):
+            with self.subTest(line=line):
+                files = {".clang-tidy": lax, "tidy/ci.yaml": CLANG_TIDY, **github_job("x", line)}
+                self.assertEqual(self._run(files).status, Status.PASS)
+
+    def test_a_config_file_that_is_not_read_gives_no_settings(self) -> None:
+        """A named file that is missing or not known gives none: the root `.clang-tidy` does not count (#815)."""
+        for named in ("ci/tidy.yaml", "$CFG"):
+            with self.subTest(named=named):
+                steps = github_job("x", f"run-clang-tidy -p build --config-file={named}")
+                self.assertEqual(self._run({".clang-tidy": CLANG_TIDY, **steps}), CLANG_TIDY_WITHOUT_LIMIT)
+
+    def test_each_run_s_settings_count_whichever_file_limits(self) -> None:
+        lax = CLANG_TIDY.replace("readability-function-size'", "bugprone-*'")
+        steps = github_job("x", "run-clang-tidy -p build", "run-clang-tidy -p build --config-file=tidy/ci.yaml")
+        for root, named in ((CLANG_TIDY, lax), (lax, CLANG_TIDY)):
+            with self.subTest(root_limits=root is CLANG_TIDY):
+                self.assertEqual(self._run({".clang-tidy": root, "tidy/ci.yaml": named, **steps}).status, Status.PASS)
+
+    def test_checks_on_the_command_line_are_added_to_the_named_file_s(self) -> None:
+        lax = CLANG_TIDY.replace("readability-function-size'", "bugprone-*'")
+        line = "run-clang-tidy -p build --config-file=tidy/ci.yaml -checks=readability-function-size"
+        result = self._run({"tidy/ci.yaml": lax, **github_job("x", line)})
+        self.assertEqual(result.status, Status.PASS)
+        # A file that is not there gives no options.
+        missing = {".clang-tidy": lax, **github_job("x", line.replace("tidy/ci.yaml", "none.yaml"))}
+        self.assertEqual(self._run(missing), CLANG_TIDY_WITHOUT_LIMIT)
+
+    def test_one_run_that_limits_function_length_is_enough(self) -> None:
+        other = "run-clang-tidy -p build --config='{Checks: \"-*,bugprone-*\"}'"
+        self.assertEqual(self._run(github_job("x", self.CONFIG, other)).status, Status.PASS)
+        off = "run-clang-tidy -p build -checks=-readability-*"
+        self.assertEqual(
+            self._run({".clang-tidy": CLANG_TIDY, **github_job("x", "run-clang-tidy -p build", off)}).status,
+            Status.PASS,
+        )
+
+    def test_checks_on_the_command_line_take_no_options_of_a_nested_file(self) -> None:
+        nested = {"sub/.clang-tidy": CLANG_TIDY.replace("readability-function-size'", "bugprone-*'")}
+        steps = github_job("x", "run-clang-tidy -p build -checks=readability-function-size")
+        self.assertEqual(self._run({**nested, **steps}), CLANG_TIDY_WITHOUT_LIMIT)
 
 
 class OtherLanguageFunctionLimitsTests(unittest.TestCase):
@@ -205,7 +295,7 @@ class OtherLanguageFunctionLimitsTests(unittest.TestCase):
                 with self.subTest(ecosystem=ecosystem.label, ci=provider):
                     result = run_as(self, function_limits, ci_running(provider, "lizard --length 30 src"), ecosystem)
                     if provider in OUTSIDE_TRIGGER:
-                        self.assertEqual(result.status, Status.ERROR)
+                        self.assertEqual(result.status, Status.UNKNOWN)
                     else:
                         self.assertEqual(result, LIMITED_BY_LIZARD)
 

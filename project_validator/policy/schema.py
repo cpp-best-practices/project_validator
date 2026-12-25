@@ -1,14 +1,13 @@
 """Schema policies: CI validates documents against their schemas, checks the schemas' examples, and checks for
 breaking changes.
 
-No validation fails: an unused schema guards nothing. The other two only warn: a schema may do without examples, and
-one whose consumers are all in the repository may change freely.
+Each fails when CI does not do it (docs/rules.md section 1).
 """
 
 from __future__ import annotations
 
 from project_validator.facts.schema import BREAKING, CHECKED, VALIDATES
-from project_validator.policy.tooling import advised, required
+from project_validator.policy.tooling import required
 
 judge_schema_validation = required(
     level=VALIDATES,
@@ -18,7 +17,7 @@ judge_schema_validation = required(
     missing="no schema validation found in what CI runs",
 )
 
-judge_schema_examples = advised(
+judge_schema_examples = required(
     level=CHECKED,
     impossible="no known tool checks the examples of {language} schemas",
     passed="CI checks the schemas' examples with {tools}",
@@ -26,7 +25,7 @@ judge_schema_examples = advised(
     missing="no check of the schemas' examples found in what CI runs",
 )
 
-judge_schema_compatibility = advised(
+judge_schema_compatibility = required(
     level=BREAKING,
     impossible="no known tool checks {language} schemas for breaking changes",
     passed="CI checks the schemas for breaking changes with {tools}",

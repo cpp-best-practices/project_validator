@@ -79,6 +79,19 @@
       "group": "You could also use",
       "subject": "commit message lint",
       "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+    },
+    {
+      "data": {
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
+      },
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -498,9 +511,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "JSON",
             "parsed": [
               "data/catalog.json",
@@ -601,7 +612,6 @@
           {
             "answer": "yes",
             "checked_by": [
-              "check-jsonschema",
               "yamllint"
             ],
             "language": "YAML",
@@ -689,7 +699,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "JSON: 4 JSON files parse, and CI checks them with check-jsonschema; TOML: 1 TOML file parses, and CI checks it with taplo; XML: 3 XML files parse, and CI checks them with xmllint; YAML: 5 YAML files parse, and CI checks them with check-jsonschema, yamllint",
+      "message": "JSON: 4 JSON files parse, and CI reads them with ajv-cli, prettier; TOML: 1 TOML file parses, and CI checks it with taplo; XML: 3 XML files parse, and CI checks them with xmllint; YAML: 5 YAML files parse, and CI checks them with yamllint",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -815,11 +825,6 @@
       "details": [],
       "message": "not applicable to a project of no recognised language",
       "status": "SKIP"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
-      "status": "PASS"
     },
     "tests-run": {
       "details": [],

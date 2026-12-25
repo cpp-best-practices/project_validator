@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 from project_validator import policy_tables
 from project_validator.build_systems import make_syntax
 from project_validator.core import Context
-from project_validator.facts import Command, Origin, Unknown, whole_environment
-from project_validator.facts.arguments import positional
+from project_validator.facts import Command, Origin, Unknown, resolved, whole_environment
+from project_validator.facts.arguments import positional, program
 from project_validator.facts.conditions import (
     ALWAYS,
     MOST_CHOICES,
@@ -41,7 +41,7 @@ from project_validator.facts.exit_status import POSIX
 from project_validator.facts.expansion import CommandExpander, Expansion, Only, Script, found_at, inside, joined
 from project_validator.includes import Chain, Refused, follow
 from project_validator.limits import MAKE_INCLUDES
-from project_validator.parsing import Span
+from project_validator.parsing import ParseError, Span
 from project_validator.templates import Reference, Syntax
 
 MAKEFILES = ("GNUmakefile", "makefile", "Makefile")
@@ -124,6 +124,9 @@ class Makefile:
     targeted: list[tuple[tuple[str, ...], make_syntax.Assignment, Condition]] = field(default_factory=list)
     # Why includes were not followed (a cycle, too deep), reported as unknown where make runs.
     problems: list[str] = field(default_factory=list)
+    # What make rejects in each file read (the makefile, its includes; #855), by path; the makefile's own only when
+    # read with its include chain.
+    errors: list[tuple[str, ParseError]] = field(default_factory=list)
 
 
 # `$(NAME)` or `${NAME}`; `VARIABLE` is anything make substitutes.
@@ -239,23 +242,24 @@ def _result(name: str, arguments: str) -> str:
 
 def _substituted(word: str, pattern: str, replacement: str) -> str:
     """A word after `patsubst`: the replacement with the matched stem, or the word if the pattern does not match."""
+    if (stem := _stem(word, pattern)) is None:
+        return word
+    return replacement.replace("%", stem, 1) if "%" in pattern else replacement
+
+
+def _stem(word: str, pattern: str) -> str | None:
+    """What a `%` pattern's `%` matches in `word` (`a` of `a.c` and `%.c`; "" for a pattern without `%` that is the
+    word); None if the pattern does not match."""
     prefix, percent, suffix = pattern.partition("%")
     if not percent:
-        return replacement if word == pattern else word
-    if not _matches(word)(pattern):
-        return word
-    stem = word[len(prefix) : len(word) - len(suffix)]
-    return replacement.replace("%", stem, 1) if "%" in replacement else replacement
+        return "" if word == pattern else None
+    if len(word) < len(prefix) + len(suffix) or not (word.startswith(prefix) and word.endswith(suffix)):
+        return None
+    return word[len(prefix) : len(word) - len(suffix)]
 
 
 def _matches(word: str) -> Callable[[str], bool]:
-    def matches(pattern: str) -> bool:
-        prefix, percent, suffix = pattern.partition("%")
-        if not percent:
-            return word == pattern
-        return len(word) >= len(prefix) + len(suffix) and word.startswith(prefix) and word.endswith(suffix)
-
-    return matches
+    return lambda pattern: _stem(word, pattern) is not None
 
 
 def _choices(text: str, lookup: _Lookup) -> Choices[str]:
@@ -275,12 +279,29 @@ def _recipe_line(line: str) -> str:
     return _RECURSIVE_MAKE.sub("make", line)
 
 
+@dataclass(frozen=True)
+class Includes:
+    """Where a makefile's includes are read: the project's files (`exists`, `read`), found from `directory`, make's."""
+
+    directory: str
+    exists: Callable[[str], bool]
+    read: Callable[[str], str]
+
+
 class _Evaluation:
     """A walk over a makefile's tree in order, each line in the builds `when` names. Command-line `overrides` win
-    unless the makefile says `override`; recipe lines go to the preceding rule; conditionals as `_Test` says."""
+    unless the makefile says `override`; recipe lines go to the preceding rule; conditionals as `_Test` says; an
+    included file is read in place (#816) along the `chain` of files including it."""
 
-    def __init__(self, overrides: Mapping[str, str], environment: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        overrides: Mapping[str, str],
+        environment: Mapping[str, str] | None = None,
+        includes: Includes | None = None,
+        chain: Chain | None = None,
+    ) -> None:
         self.makefile = Makefile()
+        self.includes, self.chain = includes, chain
         if environment is not None:
             self.makefile.variables.update(_environment(environment))
         self.makefile.variables.update({name: [(Setting(value), ALWAYS)] for name, value in overrides.items()})
@@ -301,8 +322,7 @@ class _Evaluation:
         elif isinstance(node, make_syntax.Assignment):
             self.assign(node)
         elif isinstance(node, make_syntax.Include):
-            lookup = _lookup(self.makefile.variables)
-            self.makefile.includes += [name for files, _ in _choices(node.files, lookup) for name in files.split()]
+            self.include(node)
         elif isinstance(node, make_syntax.Rule):
             self.rule(node)
         elif isinstance(node, make_syntax.Conditional):
@@ -368,6 +388,30 @@ class _Evaluation:
             remaining = both(remaining, negated(holds))
         self.within(remaining, node.otherwise or ())
 
+    def include(self, node: make_syntax.Include) -> None:
+        """Note the files an include names, and read each where it is, in the builds that name it."""
+        for files, when in _choices(node.files, _lookup(self.makefile.variables)):
+            self.makefile.includes += files.split()
+            if self.includes is None or self.chain is None or not (held := both(self.when, when)):
+                continue
+            for name in files.split():
+                path = joined(self.includes.directory, name)
+                found = follow(self.chain, path, MAKE_INCLUDES, self.includes.exists)
+                if isinstance(found, Refused):
+                    # A missing one is skipped silently: generated `-include deps.d` files are common.
+                    self.makefile.problems += [] if found.missing else [found.reason]
+                    continue
+                outer, self.chain = self.chain, found
+                self.within(held, self.parsed(self.includes.read(found.paths[-1])))
+                self.chain, self.current = outer, []  # the file's end ends its last recipe
+
+    def parsed(self, text: str) -> Sequence[make_syntax.Node]:
+        """The statements of the text of the chain's last file, with what make rejects in it noted."""
+        tree = make_syntax.parse(text)
+        if self.chain is not None:
+            self.makefile.errors += [(self.chain.paths[-1], error) for error in tree.errors]
+        return tree.nodes
+
     def within(self, when: Condition, nodes: Sequence[make_syntax.Node]) -> None:
         if not when:
             return  # a branch that holds in no build is not read
@@ -425,9 +469,14 @@ class _Test:
         return [(value.strip(), when) for value, when in _choices(text.replace("$$", _ESCAPED_DOLLAR), self.lookup)]
 
 
+# What configure substitutes (`@DEBUG_TRUE@`, Automake's `if DEBUG`): not known until it runs (#845).
+_CONFIGURED = re.compile(r"@\w+@")
+
+
 def _equal(left: str, right: str) -> Condition:
-    """Where two expanded texts are equal: every build or none, if neither has an unexpanded reference."""
-    if not VARIABLE.search(left) and not VARIABLE.search(right):
+    """Where two expanded texts are equal: every build or none, if neither has an unexpanded reference or a configure
+    substitution."""
+    if not any(pattern.search(side) for pattern in (VARIABLE, _CONFIGURED) for side in (left, right)):
         return ALWAYS if left == right else NEVER
     platform = _platform(left, right)
     return platform if platform is not None else requiring(f"{left} == {right}")
@@ -474,12 +523,17 @@ def _compared(arguments: str) -> tuple[str, str] | None:
 
 
 def parse_makefile(
-    text: str, overrides: Mapping[str, str] | None = None, environment: Mapping[str, str] | None = None
+    text: str,
+    overrides: Mapping[str, str] | None = None,
+    environment: Mapping[str, str] | None = None,
+    *,
+    includes: Includes | None = None,
+    chain: Chain | None = None,
 ) -> Makefile:
     """A makefile's rules, variables, includes and default goal, read with command-line `overrides` and the job's
-    `environment` when known."""
-    evaluation = _Evaluation(overrides or {}, environment)
-    evaluation.nodes(make_syntax.parse(text).nodes)
+    `environment` when known; with `includes`, what each included file holds, read in place along `chain`."""
+    evaluation = _Evaluation(overrides or {}, environment, includes, chain)
+    evaluation.nodes(evaluation.parsed(text))
     return evaluation.makefile
 
 
@@ -493,10 +547,9 @@ def _rule(makefile: Makefile, target: str) -> tuple[Rule, str] | None:
     if (rule := makefile.rules.get(target)) is not None:
         return rule, ""
     for pattern, rule in makefile.rules.items():
-        prefix, percent, suffix = pattern.partition("%")
-        long_enough = len(target) > len(prefix) + len(suffix)
-        if percent and long_enough and target.startswith(prefix) and target.endswith(suffix):
-            return rule, target[len(prefix) : len(target) - len(suffix)]
+        # A pattern rule's stem is never empty.
+        if "%" in pattern and (stem := _stem(target, pattern)):
+            return rule, stem
     return None
 
 
@@ -576,10 +629,6 @@ def _without_eval(text: str) -> str:
     return text
 
 
-# The name of the program a recipe line starts with, without the directory it is in.
-_PROGRAM = re.compile(r"\s*(?:\S*/)?(\S*)")
-
-
 def _recipe(expanded: str, origin: Origin, directory: str | None = None) -> Script | Unknown:
     """An expanded recipe line: its shell script, or unknown if its program is still a variable. A variable only in
     the program's directory (`$(HOME)/go/bin/x`, upstream #486) still names it."""
@@ -587,23 +636,47 @@ def _recipe(expanded: str, origin: Origin, directory: str | None = None) -> Scri
     unprefixed = expanded.lstrip("@-+ ")
     text = unprefixed.replace(_ESCAPED_DOLLAR, "$")
     ignored = _IGNORED if "-" in expanded[: len(expanded) - len(unprefixed)] else ""
-    name = _PROGRAM.findall(text)[0]
-    if (program := _REFERENCE.parse(name).leading) is not None:
+    name = program(tuple(text.split()))
+    if (variable := _REFERENCE.parse(name).leading) is not None:
         return Unknown(
             origin=origin,
             subject=f"the recipe {text!r}",
-            reason=f"its program is the variable {program.name}, which neither the makefile nor the command line sets",
+            reason=f"its program is the variable {variable.name}, which neither the makefile nor the command line sets",
         )
     # Each recipe line is its own `sh -c` script.
     return Script(text=text, origin=origin, directory=directory, opaque=VARIABLE, shell=POSIX, advisory=ignored)
 
 
-_OPTIONS = frozenset({"-C", "--directory", "-f", "--file", "-j", "--jobs"})
+# GNU make's options that take a value (the next word, or joined: `-Cbuild`, `-Iinclude`).
+_OPTIONS = frozenset(
+    {"-C", "--directory", "-f", "--file", "--makefile", "-I", "--include-dir", "-o", "--old-file", "--assume-old"}
+    | {"-W", "--what-if", "--new-file", "--assume-new", "-E", "--eval"}
+)
+_JOINED = ("-C", "-f", "-I", "-o", "-W", "-E")
+# Options whose value is optional: they take the next word only when it is a number (`make -j check`).
+_NUMBERED = frozenset({"-j", "--jobs", "-l", "--load-average", "--max-load"})
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+def make_words(command: Command) -> tuple[list[str], dict[str, str]] | None:
+    """A make command's goals and assignments, and the values of `_OPTIONS`; None for other commands (#848). `-j`
+    and `-l` take the next word only when it is a number: `make -j check` makes check."""
+    argv = resolved(command)
+    if not argv or program(argv) not in _PROGRAMS:
+        return None
+    split = [part for word in argv for part in _joined_value(word)]
+    kept = (word for at, word in enumerate(split) if not (split[at - 1] in _NUMBERED and _NUMBER.fullmatch(word)))
+    return positional(tuple(kept), _OPTIONS)
+
+
+def _joined_value(word: str) -> tuple[str, ...]:
+    """`-Cbuild` as `-C build`; any other word as it is."""
+    return (word[:2], word[2:]) if word.startswith(_JOINED) and len(word) > 2 else (word,)
 
 
 def _directory(command: Command, options: dict[str, str]) -> str:
     """Where make runs: `-C` is relative to the directory the command runs in."""
-    return posixpath.normpath(joined(command.directory, options.get("-C") or options.get("--directory") or "."))
+    return joined(command.directory, options.get("-C") or options.get("--directory") or ".")
 
 
 def _makefile(context: Context, directory: str, options: dict[str, str]) -> str | None:
@@ -613,17 +686,17 @@ def _makefile(context: Context, directory: str, options: dict[str, str]) -> str 
 
 def make_goals(command: Command) -> tuple[str, list[str]] | None:
     """Where a make command runs and its goals (none for the default); None for other commands."""
-    if not command.argv or command.argv[0] not in _PROGRAMS:
+    if (found := make_words(command)) is None:
         return None
-    words, options = positional(command.argv, _OPTIONS)
+    words, options = found
     return _directory(command, options), [word for word in words if "=" not in word]
 
 
 def _make_targets(command: Command, context: Context) -> Iterator[Expansion] | None:
     """`make`, `make check`, `make -C build test`: the recipes of the targets, after their prerequisites'."""
-    if not command.argv or command.argv[0] not in _PROGRAMS:
+    if (parsed := make_words(command)) is None:
         return None
-    words, options = positional(command.argv, _OPTIONS)
+    words, options = parsed
     if not inside(context, directory := _directory(command, options)):
         return None  # a generated build tree or another checkout
     goals = [word for word in words if "=" not in word]
@@ -687,53 +760,17 @@ def read_makefile(context: Context, path: str) -> Makefile:
 
 
 def _read(context: Context, path: str, overrides: Mapping[str, str], environment: Mapping[str, str] | None) -> Makefile:
-    """The makefile at `path` with the project's makefiles it includes, recursively (its own definitions win), in the
-    job's `environment` when complete (see `whole_environment`)."""
+    """The makefile at `path` with the project's makefiles it includes, each read where it is included, in the job's
+    `environment` when complete (see `whole_environment`)."""
     text = context.project.read_text(path)
     automake = posixpath.basename(path) == "Makefile.am"
-    makefile = parse_makefile(_as_written_by_automake(text) if automake else text, overrides, environment)
-    _include(context, makefile, posixpath.dirname(path), Chain.start(path), overrides, environment)
-    return makefile
+    includes = Includes(posixpath.dirname(path), context.project.exists, context.project.read_text)
+    written = _as_written_by_automake(text) if automake else text
+    return parse_makefile(written, overrides, environment, includes=includes, chain=Chain.start(path))
 
 
-def _include(
-    context: Context,
-    makefile: Makefile,
-    directory: str,
-    chain: Chain,
-    overrides: Mapping[str, str],
-    environment: Mapping[str, str] | None,
-) -> None:
-    """Merge into `makefile` what its includes define, found from `directory`. Missing ones are skipped silently,
-    as generated `-include deps.d` files are common."""
-    for name in makefile.includes:
-        found = follow(chain, posixpath.normpath(joined(directory, name)), MAKE_INCLUDES, context.project.exists)
-        if isinstance(found, Refused):
-            if not found.missing:
-                makefile.problems.append(found.reason)
-            continue
-        other = parse_makefile(context.project.read_text(found.paths[-1]), overrides, environment)
-        _include(context, other, directory, found, overrides, environment)
-        makefile.rules = {**other.rules, **makefile.rules}
-        makefile.variables = {**other.variables, **makefile.variables}
-        makefile.problems += other.problems
-
-
-# Targets PostgreSQL's PGXS defines for an extension (`include $(PGXS)`, not in the project); the test runners know
-# the make commands themselves (`installcheck` runs pg_regress).
-_PGXS_TARGETS = frozenset(
-    {
-        "all",
-        "install",
-        "uninstall",
-        "installdirs",
-        "clean",
-        "installcheck",
-        "prove_installcheck",
-        "prove_check",
-        "check",
-    }
-)
+# Targets PostgreSQL's PGXS defines for an extension (policy/make.toml, #864).
+_PGXS_TARGETS = frozenset(policy_tables.load("make")["pgxs"]["targets"])
 
 
 def _from_pgxs(makefile: Makefile, goal: str) -> bool:

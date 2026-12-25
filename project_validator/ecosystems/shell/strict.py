@@ -1,5 +1,5 @@
-"""Shell strict mode, read (ground-truth rule 1): the shells' `compiler-warnings` is strict mode in every script with a
-shebang (PowerShell: every `.ps1`): `set -euo pipefail` (bash, zsh, ksh), `set -eu` (sh, dash), shebang flags
+"""Shell strict mode, read (docs/rules.md section 2): the shells' `compiler-warnings` is strict mode in every script
+with a shebang (PowerShell: every `.ps1`): `set -euo pipefail` (bash, zsh, ksh), `set -eu` (sh, dash), shebang flags
 counting; `Set-StrictMode -Version Latest` and `$ErrorActionPreference = 'Stop'` (PowerShell). A later `set +e` or
 `set +u` undoes it. The core is stopping on the first failure (`-e`; PowerShell: `$ErrorActionPreference`); the rest,
 `-u` and pipefail (PowerShell: `Set-StrictMode`), warns when missing (docs/rules.md, section 2)."""
@@ -12,12 +12,12 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from project_validator.core import Context
-from project_validator.ecosystems.shell import POWERSHELL, SHELL
+from project_validator.ecosystems.shell import POWERSHELL, SHELL, ZSH
 from project_validator.facts import Fact, Origin
 from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.structure import CONFIGURATION_DIRECTORIES, PRODUCT_HIDDEN
-from project_validator.tools.shell_scripts import interpreter
+from project_validator.facts.structure import PRODUCT_HIDDEN
+from project_validator.tools.shell_scripts import shebang
 
 # What each shell needs set: bash and zsh need pipefail too; POSIX sh has none to set.
 _NEEDS = {"bash": "euo pipefail", "zsh": "euo pipefail", "ksh": "euo pipefail", "sh": "eu", "dash": "eu"}
@@ -26,7 +26,6 @@ _SET = re.compile(r"^[ \t]*set[ \t]+((?:[-+][A-Za-z]+(?:[ \t]+(?:pipefail|errexi
 _STRICT_MODE = re.compile(r"^\s*Set-StrictMode\s+-Version\s+(Latest|[3-9])", re.I | re.M)  # pragma: no mutate
 # Case-insensitive too.
 _STOP = re.compile(r"^\s*\$ErrorActionPreference\s*=\s*['\"]Stop['\"]", re.I | re.M)  # pragma: no mutate
-_SHEBANG_FLAGS = re.compile(r"\A#!.*?[ \t](-[A-Za-z]+)")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -39,10 +38,11 @@ class StrictMode(Fact):
     rest_only: bool = False
 
 
-def _posix_lacks(text: str, shell: str) -> list[str]:
+def _posix_lacks(text: str, shell: str, flags: list[str]) -> list[str]:
+    """What of strict mode a script run by `shell` lacks, with the shebang's `flags`."""
     needs = _NEEDS[shell]
-    flags = _SHEBANG_FLAGS.match(text)
-    on = set(flags[1][1:]) if flags else set()
+    on: set[str] = set()
+    _set(flags, on)
     for found in _SET.finditer(text):
         _set(found[1].split(), on)
     missing = [f"-{flag}" for flag in ("e", "u") if flag in needs and flag not in on]
@@ -67,8 +67,8 @@ def _set(words: list[str], on: set[str]) -> None:
 
 
 # What stops each language's script on the first failure: the core of strict mode.
-_CORE = {SHELL: "-e", POWERSHELL: "$ErrorActionPreference = 'Stop'"}
-_JOINED = {SHELL: " ", POWERSHELL: ", "}
+_CORE = {SHELL: "-e", ZSH: "-e", POWERSHELL: "$ErrorActionPreference = 'Stop'"}
+_JOINED = {SHELL: " ", ZSH: " ", POWERSHELL: ", "}
 
 
 def _strict_mode(path: str, language: str, missing: list[str]) -> StrictMode:
@@ -90,7 +90,7 @@ def _powershell_lacks(text: str) -> list[str]:
 def _read(context: Context) -> Iterator[Fact]:
     project = context.project
     # The hidden folders whose files are the project's (`.clusterfuzzlite/build.sh`), as for its sources.
-    for path in project.files(hidden=CONFIGURATION_DIRECTORIES | PRODUCT_HIDDEN):
+    for path in project.files(hidden=PRODUCT_HIDDEN):
         if role(path) == "vendored":
             continue
         suffix = PurePosixPath(path).suffix.lower()
@@ -101,11 +101,13 @@ def _read(context: Context) -> Iterator[Fact]:
         if suffix not in ("", ".sh", ".bash", ".zsh", ".ksh"):
             continue
         head = project.read_head(path, 160)  # pragma: no mutate: any length holding the shebang line
-        shell = interpreter(head)
-        if shell not in _NEEDS:
+        found = shebang(head)
+        if not found or found[0] not in _NEEDS:
             continue
         text = project.read_text(path)
-        yield _strict_mode(path, SHELL, _posix_lacks(text, shell))
+        # The script's language, as its source's: a `.zsh` file, or a suffixless one run by zsh.
+        language = ZSH if suffix == ".zsh" or (not suffix and found[0] == "zsh") else SHELL
+        yield _strict_mode(path, language, _posix_lacks(text, *found))
 
 
 STRICT_MODE_READER = SettingsReader(name="shell strict mode", files=(), read_project=_read)

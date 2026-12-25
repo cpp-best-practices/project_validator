@@ -46,7 +46,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 46,
+      "lines": 48,
       "origin": ".github/workflows/ci.yml",
       "role": "ci"
     },
@@ -125,8 +125,7 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "primary": []
     },
     {
       "build_systems": [
@@ -4271,6 +4270,49 @@
     {
       "advisory": "",
       "argv": [
+        "meson",
+        "format",
+        "--check-only",
+        "-r"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:format",
+      "kind": "Command",
+      "line": "meson format --check-only -r",
+      "origin": ".github/workflows/ci.yml:46:9 (jobs.format.steps[3].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "muon",
+        "analyze",
+        "-Werror"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:format",
+      "kind": "Command",
+      "line": "muon analyze -Werror",
+      "origin": ".github/workflows/ci.yml:47:9 (jobs.format.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
         "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
@@ -4284,7 +4326,7 @@
       "job": ".github/workflows/ci.yml:format",
       "kind": "Command",
       "line": "cmakelint CMakeLists.txt cmake/*.cmake",
-      "origin": ".github/workflows/ci.yml:46:9 (jobs.format.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:48:9 (jobs.format.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -4563,6 +4605,7 @@
       "ecosystems": [
         "JSON Schema"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -4589,6 +4632,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Job",
@@ -4613,6 +4657,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Job",
@@ -4639,6 +4684,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Job",
@@ -4663,6 +4709,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Job",
@@ -4689,6 +4736,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Job",
@@ -4713,6 +4761,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Job",
@@ -4739,6 +4788,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Job",
@@ -4763,6 +4813,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Job",
@@ -4789,6 +4840,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Job",
@@ -4813,6 +4865,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[9]",
       "kind": "Job",
@@ -4839,6 +4892,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Job",
@@ -4863,6 +4917,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Job",
@@ -4889,6 +4944,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[12]",
       "kind": "Job",
@@ -4913,6 +4969,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[13]",
       "kind": "Job",
@@ -4939,6 +4996,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[14]",
       "kind": "Job",
@@ -4963,6 +5021,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[15]",
       "kind": "Job",
@@ -4989,6 +5048,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[16]",
       "kind": "Job",
@@ -5013,6 +5073,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[17]",
       "kind": "Job",
@@ -5039,6 +5100,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[18]",
       "kind": "Job",
@@ -5063,6 +5125,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[19]",
       "kind": "Job",
@@ -5080,8 +5143,10 @@
       "default_compiler": true,
       "ecosystems": [
         "C++",
-        "CMake"
+        "CMake",
+        "Meson"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:format",
       "kind": "Job",
@@ -5101,6 +5166,7 @@
         "C++",
         "CMake"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/codeql-analysis.yml:analyze",
       "kind": "Job",
@@ -5117,6 +5183,7 @@
       "configurations": [],
       "default_compiler": true,
       "ecosystems": [],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/copy-paste-detection.yml:cpd",
       "kind": "Job",
@@ -5174,6 +5241,7 @@
       "on": [],
       "only": null,
       "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "switched_off": "",
       "updater": "Dependabot"
     },
     {
@@ -5758,6 +5826,45 @@
       ]
     },
     {
+      "applies": {},
+      "build_system": "CMake",
+      "default": false,
+      "kind": "BuildSetting",
+      "name": "CMAKE_CXX_EXTENSIONS",
+      "origin": "CMakeLists.txt:8:1 (set)",
+      "reaches": [
+        "tests"
+      ],
+      "target": null,
+      "value": "OFF"
+    },
+    {
+      "applies": {},
+      "build_system": "CMake",
+      "default": false,
+      "kind": "BuildSetting",
+      "name": "CMAKE_C_EXTENSIONS",
+      "origin": "CMakeLists.txt:9:1 (set)",
+      "reaches": [
+        "tests"
+      ],
+      "target": null,
+      "value": "OFF"
+    },
+    {
+      "applies": {},
+      "build_system": "CMake",
+      "default": false,
+      "kind": "BuildSetting",
+      "name": "CMAKE_EXPORT_COMPILE_COMMANDS",
+      "origin": "CMakeLists.txt:10:1 (set)",
+      "reaches": [
+        "tests"
+      ],
+      "target": null,
+      "value": "ON"
+    },
+    {
       "heuristic": false,
       "key": "guard",
       "kind": "Setting",
@@ -5823,43 +5930,46 @@
       ]
     },
     {
-      "applies": {},
+      "applies": {
+        "compilers": "all but msvc"
+      },
       "build_system": "CMake",
       "default": false,
       "kind": "BuildSetting",
       "name": "CMAKE_CXX_EXTENSIONS",
       "origin": "CMakeLists.txt:8:1 (set)",
       "reaches": [
-        "fuzz_tester",
-        "tests"
+        "fuzz_tester"
       ],
       "target": null,
       "value": "OFF"
     },
     {
-      "applies": {},
+      "applies": {
+        "compilers": "all but msvc"
+      },
       "build_system": "CMake",
       "default": false,
       "kind": "BuildSetting",
       "name": "CMAKE_C_EXTENSIONS",
       "origin": "CMakeLists.txt:9:1 (set)",
       "reaches": [
-        "fuzz_tester",
-        "tests"
+        "fuzz_tester"
       ],
       "target": null,
       "value": "OFF"
     },
     {
-      "applies": {},
+      "applies": {
+        "compilers": "all but msvc"
+      },
       "build_system": "CMake",
       "default": false,
       "kind": "BuildSetting",
       "name": "CMAKE_EXPORT_COMPILE_COMMANDS",
       "origin": "CMakeLists.txt:10:1 (set)",
       "reaches": [
-        "fuzz_tester",
-        "tests"
+        "fuzz_tester"
       ],
       "target": null,
       "value": "ON"
@@ -10832,7 +10942,7 @@
         "CMake"
       ],
       "names_rules": false,
-      "origin": ".github/workflows/ci.yml:46:9 (jobs.format.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:48:9 (jobs.format.steps[5].run)",
       "paths": [
         "CMakeLists.txt",
         "cmake/*.cmake"
@@ -11337,7 +11447,8 @@
           "configurations": [],
           "ecosystems": [
             "C++",
-            "CMake"
+            "CMake",
+            "Meson"
           ],
           "name": ".github/workflows/ci.yml: format",
           "os": "linux",

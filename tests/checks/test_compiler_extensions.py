@@ -2,20 +2,25 @@ from __future__ import annotations
 
 import unittest
 
+from project_validator.c_family.extensions import _practice
 from project_validator.checks.compiler_extensions import compiler_extensions
 from project_validator.core import Result, Status
 from project_validator.ecosystems import C_FAMILY
+from project_validator.facts import Facts
+from project_validator.facts.practices import Evidence, Practice, PracticeName, Wording
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
     OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
+    build_setting,
     c_family_layouts_built_with,
     ci_running,
     github_job,
     layout_project,
     make_context,
+    project_facts,
     run_in_layout,
     temp_project,
 )
@@ -59,9 +64,9 @@ class CxxExtensionsTests(unittest.TestCase):
                 configure = ci_running(provider, "cmake -S . -B build -DCMAKE_CXX_EXTENSIONS:BOOL=OFF")
                 result = _cxx({"CMakeLists.txt": "project(p LANGUAGES CXX)\n", **configure}, self)
                 if provider in UNSTRUCTURED_CI_FILES:
-                    self.assertIn(result.status, (Status.PASS, Status.ERROR))
+                    self.assertIn(result.status, (Status.PASS, Status.UNKNOWN))
                 elif provider in OUTSIDE_TRIGGER:
-                    self.assertEqual(result.status, Status.ERROR, result)
+                    self.assertEqual(result.status, Status.UNKNOWN, result)
                 else:
                     expected = "C++ compiler extensions are disabled with -DCMAKE_CXX_EXTENSIONS=OFF"
                     self.assertEqual(result, Result.passed(expected))
@@ -71,6 +76,15 @@ class CxxExtensionsTests(unittest.TestCase):
         result = _cxx({"CMakeLists.txt": "project(p LANGUAGES CXX)\n", "CMakePresets.json": preset}, self)
         self.assertEqual(
             result.message, "C++ compiler extensions are disabled with CMAKE_CXX_EXTENSIONS OFF in a preset"
+        )
+
+    def test_a_c_preset_passes_with_no_advice_as_a_cxx_one_does(self) -> None:
+        """C's preset counts as C++'s does: the advice is only for a target's own setting (#838)."""
+        preset = '{"configurePresets": [{"name": "ci", "cacheVariables": {"CMAKE_C_EXTENSIONS": false}}]}'
+        files = {"CMakeLists.txt": "project(p LANGUAGES C)\n", "CMakePresets.json": preset}
+        result = run_in_layout(self, "CMake C", compiler_extensions, files)
+        self.assertEqual(
+            result, Result.passed("C compiler extensions are disabled with CMAKE_C_EXTENSIONS OFF in a preset")
         )
 
     def test_per_target_property_passes_and_suggests_the_global_setting(self) -> None:
@@ -152,3 +166,94 @@ class MesonCxxExtensionsTests(unittest.TestCase):
     def test_cmake_settings_count_wherever_they_are_set(self) -> None:
         preset = '{"configurePresets": [{"name": "ci", "cacheVariables": {"CMAKE_CXX_EXTENSIONS": false}}]}'
         self.assertEqual(self._run("project('app', 'cpp')\n", {"CMakePresets.json": preset}).status, Status.PASS)
+
+
+_OPTION = frozenset({"ENABLE_STRICT"})
+# Each whole-build setting false (outside a preset, in one), a target's own, and Meson's standard.
+_SETTINGS = (
+    build_setting("CMAKE_C_EXTENSIONS", "OFF", requires=_OPTION),
+    build_setting("CMAKE_C_EXTENSIONS", "ON", path="sub/CMakeLists.txt"),
+    build_setting("CMAKE_C_EXTENSIONS", "OFF", path="CMakePresets.json"),
+    build_setting("C_EXTENSIONS", "OFF", target="app"),
+    build_setting("C_EXTENSIONS", "OFF", path="whole/CMakeLists.txt"),  # not a target's own
+    build_setting("C_EXTENSIONS", "ON", path="lib/CMakeLists.txt", target="lib"),
+    build_setting("c_std", "c17", build_system="Meson", path="meson.build"),
+    build_setting("c_std", "gnu17", build_system="Meson", path="meson.build"),
+    build_setting("c_std", "c11", build_system="Meson", path="sub/meson.build", target="lib"),
+    build_setting("c_std", "c17", path="cmake/CMakeLists.txt"),  # CMake's, not Meson's
+    build_setting("OTHER_EXTENSIONS", "OFF", path="other/CMakeLists.txt", target="other"),
+)
+
+
+class PracticeBuiltTests(unittest.TestCase):
+    """`_practice` runs when its module loads, before any test: built here, it gives C's practice."""
+
+    @staticmethod
+    def _built() -> Practice:
+        return _practice("C", "C", "c_std", r"c\d\w*", "c17")
+
+    def test_its_name_languages_and_wording(self) -> None:
+        built, global_setting = self._built(), "set(CMAKE_C_EXTENSIONS OFF)"
+        self.assertEqual(
+            (built.name, built.languages, built.any_one, built.reads),
+            (PracticeName.EXTENSIONS, frozenset({"C"}), True, ("CMake", "Meson")),
+        )
+        self.assertEqual(
+            built.words,
+            Wording(
+                kind="C standard settings",
+                hint=C_HINT,
+                passed="C compiler extensions are disabled with {found}",
+                failed="C compiler extensions are never disabled",
+                question="whether C compiler extensions are disabled",
+                preferred=(
+                    global_setting,
+                    "-DCMAKE_C_EXTENSIONS=OFF",
+                    "CMAKE_C_EXTENSIONS OFF in a preset",
+                    "c_std=c17",
+                ),
+                preference=f"consider {global_setting} so that every target has extensions disabled",
+            ),
+        )
+
+    def test_its_requirements(self) -> None:
+        requirements = self._built().requirements(project_facts({}), None)
+        names = [requirement.name for requirement in requirements]
+        self.assertEqual(
+            names,
+            [
+                "set(CMAKE_C_EXTENSIONS OFF)",
+                "-DCMAKE_C_EXTENSIONS=OFF",
+                "CMAKE_C_EXTENSIONS OFF in a preset",
+                "C_EXTENSIONS OFF",
+                "c_std=c17",
+            ],
+        )
+        meson = requirements[-1].runs
+        self.assertEqual(
+            [bool(meson and meson.search(line)) for line in ("-Dc_std=c11", "-Dc_std=gnu11")], [True, False]
+        )
+
+    def test_what_each_requirement_finds(self) -> None:
+        """Each whole-build setting false (outside a preset, in one), a target's own, and Meson's standard."""
+        facts = Facts(_SETTINGS)
+        requirements = self._built().requirements(facts, None)
+        found = [list(requirement.found(facts, None)) for requirement in requirements]
+        self.assertEqual(
+            found,
+            [
+                [Evidence("CMakeLists.txt", _OPTION)],
+                [],  # only on the command line
+                [Evidence("CMakePresets.json")],
+                [Evidence("CMakeLists.txt")],
+                [Evidence("meson.build", frozenset(), "c_std=c17")],
+            ],
+        )
+        cmake = requirements[1].runs
+        lines = ("-DCMAKE_C_EXTENSIONS=OFF", "-DCMAKE_C_EXTENSIONS:BOOL=no", "-DCMAKE_C_EXTENSIONS=ON")
+        self.assertEqual([bool(cmake and cmake.search(line)) for line in lines], [True, True, False])
+
+    def test_it_is_skipped_without_c_sources(self) -> None:
+        built = self._built()
+        self.assertEqual(built.skipped(project_facts({"src/a.cpp": "int main() {}\n"})), "no C sources are compiled")
+        self.assertIsNone(built.skipped(project_facts({"src/a.c": "int main(void) { return 0; }\n"})))

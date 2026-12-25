@@ -45,7 +45,7 @@ class EcosystemsForTests(unittest.TestCase):
 
 class CheckEachEcosystemTests(unittest.TestCase):
     RESULTS: ClassVar[dict[Ecosystem, Result]] = {
-        CXX: Result.warned("c warned", "c detail"),
+        CXX: Result.warned("c warned", "c detail", cause="core-only"),
         PYTHON: Result.passed("python passed", "python detail"),
         RUST: Result.failed("rust failed"),
         FORMAT_ECOSYSTEM: Result.passed("data passed"),
@@ -65,10 +65,14 @@ class CheckEachEcosystemTests(unittest.TestCase):
         )
 
     def test_several_ecosystems_combine_into_the_worst_result_with_labelled_findings(self) -> None:
+        found = self._judge({"main.cpp": "", "setup.py": ""})
         self.assertEqual(
-            self._judge({"main.cpp": "", "setup.py": ""}),
-            Result.warned("C++: c warned; Python: python passed", "C++: c detail", "Python: python detail"),
+            found,
+            Result.warned(
+                "C++: c warned; Python: python passed", "C++: c detail", "Python: python detail", cause="core-only"
+            ),
         )
+        self.assertEqual(found.histogram, ((("core-only",), 0.5), ((), 0.5)))  # Python's lines fill whole (#930)
         self.assertEqual(self._judge({"main.c": "", "Cargo.toml": "", "setup.py": ""}).status, Status.FAIL)
 
     def test_a_format_ecosystem_is_judged_as_a_language_one_is(self) -> None:
@@ -81,16 +85,12 @@ class CheckEachEcosystemTests(unittest.TestCase):
 
 ALPHA = BuildSystem(name="Alpha", files=("alpha.txt",))
 BETA = BuildSystem(name="Beta", files=("beta.txt",))
-WITH_DEFAULT = Ecosystem(label="X", languages=frozenset({"X"}), build_systems=(ALPHA, BETA), default_build_system=ALPHA)
-WITHOUT_DEFAULT = Ecosystem(label="Y", languages=frozenset({"Y"}), build_systems=(ALPHA, BETA))
+WITH_BUILD_SYSTEMS = Ecosystem(label="X", languages=frozenset({"X"}), build_systems=(ALPHA, BETA))
 
 
 class BuildSystemTests(unittest.TestCase):
-    def test_a_project_without_the_ecosystems_build_systems_uses_the_default(self) -> None:
-        self.assertEqual(WITH_DEFAULT.used_build_systems(frozenset({"Cargo"})), (ALPHA,))
-        self.assertEqual(WITH_DEFAULT.used_build_systems(frozenset({"Beta"})), (BETA,))
-        self.assertEqual(WITHOUT_DEFAULT.used_build_systems(frozenset()), ())
-        self.assertEqual(repr(WITH_DEFAULT), "Ecosystem(X)")
+    def test_an_ecosystem_shows_as_its_label(self) -> None:
+        self.assertEqual(repr(WITH_BUILD_SYSTEMS), "Ecosystem(X)")
 
 
 class CombinedTests(unittest.TestCase):
@@ -109,9 +109,9 @@ class CombinedTests(unittest.TestCase):
 class RegistryTests(unittest.TestCase):
     def test_registering_the_same_ecosystem_again_does_nothing(self) -> None:
         with isolated_registry():
-            register(WITH_DEFAULT)
-            register(WITH_DEFAULT)
-            self.assertEqual(registered(), (*BUILT_IN, WITH_DEFAULT))
+            register(WITH_BUILD_SYSTEMS)
+            register(WITH_BUILD_SYSTEMS)
+            self.assertEqual(registered(), (*BUILT_IN, WITH_BUILD_SYSTEMS))
 
     def test_a_check_limited_by_languages_applies_to_the_ecosystems_of_those_languages(self) -> None:
         def run(_: Context) -> Result:

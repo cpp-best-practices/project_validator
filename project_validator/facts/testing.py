@@ -19,13 +19,11 @@ from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.core import Project
 from project_validator.facts import Command, Fact, Facts, Setting
-from project_validator.facts.arguments import given_options, option_values, positional, starts_with
+from project_validator.facts.arguments import before_separator, given_options, option_values, positional, starts_with
 from project_validator.facts.coverage import COVERAGE
-from project_validator.facts.roles import role
-from project_validator.facts.tools import Claim, Definition, Run, Tool, provided
+from project_validator.facts.tools import RUNS, Claim, Definition, Run, Tool, aspect_tool, provided
 
 TEST = "test"
-RUNS = "runs"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -171,7 +169,7 @@ def test_file_facts(project: Project, facts: Facts, kinds: Iterable[TestFiles]) 
 
     kinds = tuple(kinds)
     for source in facts.of(SourceFile):
-        if source.language is None or role(source.path) == "vendored":
+        if source.language is None or source.vendored:
             continue
         for kind in kinds:
             if source.language not in (kind.written_in or kind.languages) or not kind.path.search(source.path):
@@ -183,8 +181,9 @@ def test_file_facts(project: Project, facts: Facts, kinds: Iterable[TestFiles]) 
                 yield found(origin=source.origin, language=language, kind=kind.name)
 
 
-def tests_of(*kinds: str) -> Definition:
-    """Tests defined by the test files of `kinds`. A separate test project's tests count for every unit."""
+def tests_of(*kinds: str, own_runs: bool = False) -> Definition:
+    """Tests defined by the test files of `kinds`. A separate test project's tests count for every unit; with
+    `own_runs`, only where their own runner runs (type tests: no other runner runs them)."""
     names = frozenset(kinds)
 
     def found(facts: Facts) -> Iterator[str]:
@@ -204,6 +203,7 @@ def tests_of(*kinds: str) -> Definition:
         kinds=tuple(kinds),
         from_test_units=True,
         placeholders=empty,
+        own_runs=own_runs,
     )
 
 
@@ -211,9 +211,7 @@ def test_runner(
     *, name: str, languages: frozenset[str], how: str, runs: Claim, tests: Definition, reads: tuple[str, ...] = ()
 ) -> Tool:
     """A test runner: `how` to run it, and `tests`, where the tests it runs are defined."""
-    return Tool(
-        name=name, languages=languages, can={TEST: {RUNS: how}}, claims=runs, reads=reads, definitions={TEST: tests}
-    )
+    return aspect_tool(TEST, RUNS, name=name, languages=languages, how=how, claims=runs, reads=reads, definition=tests)
 
 
 def of_the_compiled_code(runner: Tool, languages: frozenset[str]) -> Tool:
@@ -258,31 +256,34 @@ def _skipped(words: tuple[str, ...]) -> str:
     return ""
 
 
-def _filtered_out(words: tuple[str, ...], text: Callable[[], str]) -> str:
+def _filtered_out(words: tuple[str, ...], text: Callable[[], tuple[str, ...]]) -> str:
     """Why a command's test filter selects no test: one word no source file holds; else ""."""
     for found in policy_tables.load("inert_commands")["test_filters"]:
         if (argv := _from(words, found["program"])) is None:
             continue
-        given, value = _filter(argv, found)
-        word = re.fullmatch(found["pattern"], value) if value else None
-        if word is not None and word[1].lower() not in text():
+        if (filtered := _filter(argv, found)) is None:
+            # A command is one runner's: no later entry matches it.
+            continue  # pragma: no mutate
+        given, value = filtered
+        word = re.fullmatch(found["pattern"], value)
+        if word is not None and not any(word[1].lower() in part for part in text()):
             return f"no test's name matches {given}"
     return ""
 
 
-def _filter(argv: tuple[str, ...], found: Mapping[str, Any]) -> tuple[str, str]:
-    """A test runner's filter in `argv`, as given and its value (by option or first positional before `--`);
-    ("", "") when none."""
+def _filter(argv: tuple[str, ...], found: Mapping[str, Any]) -> tuple[str, str] | None:
+    """A test runner's filter in `argv`, as given and its value (by option or first positional before `--`); None when
+    none."""
     if option := found.get("option"):
         values = option_values(argv, option)
-        return (f"{option} {values[-1]}", values[-1]) if values else ("", "")
-    before = argv[: argv.index("--")] if "--" in argv else argv
-    words, _ = positional(before[len(found["program"]) - 1 :], frozenset(found.get("with_values", ())))
-    return (words[0], words[0]) if words else ("", "")
+        return (f"{option} {values[-1]}", values[-1]) if values else None
+    before = before_separator(argv)
+    words, _ = positional(before[len(found["program"]) - 1 :], frozenset(found["with_values"]))
+    return (words[0], words[0]) if words else None
 
 
-def _source_text(project: Project, facts: Facts) -> str:
-    """The lower-cased paths and text of non-vendored, non-data source files, where test names are written."""
+def _source_text(project: Project, facts: Facts) -> tuple[str, ...]:
+    """The lower-cased paths and texts of non-vendored, non-data source files, where test names are written."""
     from project_validator.ecosystems import formats
     from project_validator.facts.structure import SourceFile
 
@@ -290,9 +291,9 @@ def _source_text(project: Project, facts: Facts) -> str:
     sources = [
         source.path
         for source in facts.of(SourceFile)
-        if source.language and source.language not in data and role(source.path) != "vendored"
+        if source.language and source.language not in data and not source.vendored
     ]
-    return "\n".join(part.lower() for path in sources for part in (path, project.read_text(path)))
+    return tuple(part.lower() for path in sources for part in (path, project.read_text(path)))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

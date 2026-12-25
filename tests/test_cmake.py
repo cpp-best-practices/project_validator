@@ -10,18 +10,22 @@ from unittest import mock
 
 from project_validator.build_systems import cmake
 from project_validator.build_systems.cmake import evaluation
-from project_validator.build_systems.cmake.presets import preset_facts
+from project_validator.build_systems.cmake.commands import _no_op
+from project_validator.build_systems.cmake.evaluation import first_searched
+from project_validator.build_systems.cmake.presets import preset_facts, whole_build_settings
 from project_validator.build_systems.cmake.values import Item
+from project_validator.build_systems.model import own_build_files
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Result, Status
-from project_validator.facts import Command, Fact, Origin, PartlyRead, Setting, Unknown, conditions
+from project_validator.facts import Command, Fact, Facts, Origin, PartlyRead, Setting, Unknown, conditions
 from project_validator.facts.build import Applies, BuildSetting, BuildTarget, BuildUse, CompilerOption
 from project_validator.facts.conditions import DIMENSIONS, either, requiring
 from project_validator.facts.dependencies import Declared
 from project_validator.facts.testing import NativeModule
 from project_validator.limits import CMAKE_NESTING
+from project_validator.parsing import Span
 from project_validator.runner import run_check
-from tests.support import github_job, make_context, temp_project
+from tests.support import build_setting, github_job, make_context, project_facts, temp_project
 
 # Every value of a dimension, as the profiles have extended it.
 COMPILERS, PLATFORMS = DIMENSIONS["compilers"], DIMENSIONS["platforms"]
@@ -72,6 +76,37 @@ def _settings(found: tuple[Fact, ...], name: str) -> list[tuple[str, Applies, bo
 
 def _requiring(*requirements: str, compilers: frozenset[str] | None = None) -> Applies:
     return Applies(compilers=compilers, requires=frozenset(requirements))
+
+
+class NoOpTests(unittest.TestCase):
+    def test_a_program_that_does_nothing_under_any_of_its_names(self) -> None:
+        """`true.exe` is `true` (#857: `facts.arguments.program`)."""
+        for command, expected in (
+            (("true",), True),
+            (("true.exe",), True),
+            (("C:\\bin\\true.exe",), True),
+            (("cmake", "-E", "echo", "x"), True),
+            (("cmake", "-E"), False),
+            (("ctest",), False),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(_no_op(command), expected)
+
+
+class SharedReaderTests(unittest.TestCase):
+    def test_own_build_files_by_name_or_glob_not_vendored(self) -> None:
+        """#863: the files CMake, Meson, Autotools and plain make read."""
+        files = {"CMakeLists.txt": "a", "cmake/x.cmake": "b", "third_party/y/CMakeLists.txt": "c", "z.txt": "d"}
+        with temp_project(files) as root:
+            found = own_build_files(make_context(root).project, ("CMakeLists.txt", "*.cmake"))
+        self.assertEqual(found, {"CMakeLists.txt": "a", "cmake/x.cmake": "b"})
+
+    def test_the_first_name_find_program_searches_for(self) -> None:
+        """#863: the evaluation and the collector both read it."""
+        self.assertEqual(evaluation.first_searched(["V", "valgrind"]), "valgrind")
+        self.assertEqual(evaluation.first_searched(["V", "NAMES", "a", "b", "PATHS", "x"]), "a")
+        self.assertIsNone(evaluation.first_searched(["V"]))
+        self.assertIsNone(evaluation.first_searched(["V", "NAMES"]))
 
 
 class BranchTests(unittest.TestCase):
@@ -149,7 +184,8 @@ class BranchTests(unittest.TestCase):
         )
         self.assertEqual(_options(found), [("-g", None, _requiring("KEEP_GOING")), ("-fPIC", None, ANY)])
 
-    def test_deep_nesting_is_unknown_not_a_crash(self) -> None:
+    def test_deep_nesting_is_unknown_or_noted_not_a_crash(self) -> None:
+        """Too deep to parse or evaluate, the file says so, whichever Python's nesting stops."""
         for text in (
             "if(A)\n" * 5000 + "endif()\n" * 5000,
             "foreach(i 1)\n" * 5000 + "endforeach()\n" * 5000,
@@ -157,7 +193,17 @@ class BranchTests(unittest.TestCase):
         ):
             with self.subTest(text=text[:20]):
                 found = _facts({"CMakeLists.txt": "project(x)\n" + text})
-                self.assertTrue(any(isinstance(fact, Unknown) for fact in found))
+                reasons = [fact.reason for fact in found if isinstance(fact, Unknown | PartlyRead)]
+                self.assertEqual(reasons, ["nested too deeply to read"])
+
+    def test_too_deep_to_parse_is_unknown_and_too_deep_to_evaluate_noted(self) -> None:
+        """Too deep to parse, the file is unknown; too deep to evaluate, it is read in part: a note (#852). Raised
+        here: mutation testing raises the recursion limit, so no real depth is sure to reach it."""
+        files = {"CMakeLists.txt": "project(x)\n"}
+        for patched, kind in (("parse", Unknown), ("step", PartlyRead)):
+            with self.subTest(patched=patched), mock.patch.object(evaluation, patched, side_effect=RecursionError):
+                found = [(type(fact), fact.reason) for fact in _facts(files) if isinstance(fact, Unknown | PartlyRead)]
+            self.assertEqual(found, [(kind, "nested too deeply to read")])
 
     def test_a_deeply_nested_generator_expression_is_kept_as_written(self) -> None:
         expression = "$<$<BOOL:1>:" * 2000 + "-W" + ">" * 2000
@@ -456,12 +502,183 @@ class FileTests(unittest.TestCase):
             _options(_facts(files)), [("-top", None, ANY), ("-example", None, ANY), ("-unused", None, unused)]
         )
 
-    def test_a_file_nested_past_the_limit_is_unknown_where_it_goes_past(self) -> None:
+    def test_an_uncalled_function_s_body_counts_where_it_is_called_from_its_own_file(self) -> None:
+        """Read in a root scope of its folder; a subdirectory's list file is its own."""
+        files = {
+            "CMakeLists.txt": _lines("project(x)", "include(cmake/h.cmake)", "add_subdirectory(sub)"),
+            "cmake/h.cmake": _lines(
+                "function(f)",
+                "  add_compile_options(-I${CMAKE_SOURCE_DIR} -F${CMAKE_CURRENT_LIST_FILE})",
+                "endfunction()",
+            ),
+            "sub/CMakeLists.txt": "add_compile_options(-S${CMAKE_CURRENT_LIST_FILE})\n",
+        }
+        options = [
+            (fact.option, str(fact.origin), fact.applies) for fact in _facts(files) if isinstance(fact, CompilerOption)
+        ]
+        called = _requiring("f() is called")
+        at = "cmake/h.cmake:2:3 (add_compile_options)"
+        expected = [
+            ("-Ssub/CMakeLists.txt", "sub/CMakeLists.txt:1:1 (add_compile_options)", ANY),
+            ("-Icmake", at, called),
+            ("-Fcmake/h.cmake", at, called),
+        ]
+        self.assertEqual(options, expected)
+
+    def test_lists_no_other_reaches_are_read_outermost_first(self) -> None:
+        """`A` sorts before `CMakeLists.txt`: read first, it would count for every build, not only where its parent
+        adds it."""
+        files = {
+            "a/CMakeLists.txt": _lines("if(WIN32)", "  add_subdirectory(A)", "endif()"),
+            "a/A/CMakeLists.txt": "add_compile_options(-x)\n",
+        }
+        self.assertEqual(_options(_facts(files)), [("-x", None, Applies(platforms=frozenset({"windows"})))])
+
+    def test_each_file_a_variable_names_is_included_in_the_builds_it_names_it_in(self) -> None:
+        files = {
+            "CMakeLists.txt": _lines(
+                "project(x)",
+                "if(WIN32)",
+                "  if(MSVC)",
+                "    set(M a.cmake)",
+                "  else()",
+                "    set(M b.cmake)",
+                "  endif()",
+                "  include(${M})",
+                "endif()",
+            ),
+            "a.cmake": "add_compile_options(-a)\n",
+            "b.cmake": "add_compile_options(-b)\n",
+        }
+        windows = frozenset({"windows"})
+        expected = [("-a", None, replace(MSVC, platforms=windows)), ("-b", None, replace(NOT_MSVC, platforms=windows))]
+        self.assertEqual(_options(_facts(files)), expected)
+
+    def test_each_folder_a_variable_names_is_added_in_the_builds_it_names_it_in(self) -> None:
+        files = {
+            "CMakeLists.txt": _lines(
+                "project(x)", "if(MSVC)", "  set(D a)", "else()", "  set(D b)", "endif()", "add_subdirectory(${D})"
+            ),
+            "a/CMakeLists.txt": "add_compile_options(-a)\n",
+            "b/CMakeLists.txt": "add_compile_options(-b)\n",
+        }
+        self.assertEqual(_options(_facts(files)), [("-a", None, MSVC), ("-b", None, NOT_MSVC)])
+
+    def test_a_file_nested_past_the_limit_is_noted_where_it_goes_past(self) -> None:
+        """A limit hit reads the project in part: a note, as autotools' are (#852)."""
         files = {"CMakeLists.txt": _lines("project(x)", "include(a.cmake)"), "a.cmake": _lines("  include(b.cmake)")}
         files["b.cmake"] = "add_compile_options(-b)\n"
         with mock.patch.object(evaluation, "CMAKE_NESTING", replace(CMAKE_NESTING, most=1)):
-            unknowns = [str(fact.origin) for fact in _facts(files) if isinstance(fact, Unknown)]
-        self.assertEqual(unknowns, ["a.cmake:1:3"])
+            found = _facts(files)
+        self.assertEqual([str(fact.origin) for fact in found if isinstance(fact, PartlyRead)], ["a.cmake:1:3"])
+        self.assertEqual([fact for fact in found if isinstance(fact, Unknown)], [])
+
+    def test_an_include_a_subdirectory_or_a_call_past_the_limit_is_noted_where_it_is(self) -> None:
+        """Each in a file of its own: a file keeps its first note."""
+        files = {
+            "CMakeLists.txt": _lines(
+                "project(x)",
+                "function(g)",
+                "endfunction()",
+                "g()",
+                "include(a.cmake)",
+                "include(c.cmake)",
+                "include(d.cmake)",
+            ),
+            "a.cmake": "  include(b.cmake)\n",
+            "b.cmake": "",
+            "c.cmake": "add_subdirectory(sub)\n",
+            "sub/CMakeLists.txt": "",
+            "d.cmake": "g()\n",
+        }
+        with mock.patch.object(evaluation, "CMAKE_NESTING", replace(CMAKE_NESTING, most=1)):
+            found = _facts(files)
+        notes = [(str(fact.origin), fact.subject, fact.reason) for fact in found if isinstance(fact, PartlyRead)]
+        deep = "calls, includes or subdirectories nest more than 1 levels deep"
+        self.assertEqual(
+            notes,
+            [
+                (f"{path}:1:{column}", f"the CMake file {path}", deep)
+                for path, column in (("a.cmake", 3), ("c.cmake", 1), ("d.cmake", 1))
+            ],
+        )
+
+    def test_a_recursive_function_or_macro_runs_once_its_macro_body_where_it_is_written(self) -> None:
+        """A call to a function or macro already running is not followed, whatever its arguments; a macro's commands
+        are in its own file. Within a few commands: a skipped call still counts as a call, so the function is not
+        evaluated again as one nothing calls."""
+        files = {
+            "CMakeLists.txt": _lines(
+                "project(x)",
+                "function(f n)",
+                "  add_compile_options(-f${n})",
+                "  f(${n}x)",
+                "endfunction()",
+                "include(cmake/m.cmake)",
+                "f(a)",
+                "m(a)",
+            ),
+            "cmake/m.cmake": _lines("macro(m n)", "  add_compile_options(-m${n})", "  m(${n}x)", "endmacro()"),
+        }
+        with mock.patch.object(evaluation, "MOST_COMMANDS", 50):
+            found = _facts(files)
+        options = [(fact.option, str(fact.origin)) for fact in found if isinstance(fact, CompilerOption)]
+        written = "(add_compile_options)"
+        self.assertEqual(options, [("-fa", f"CMakeLists.txt:3:3 {written}"), ("-ma", f"cmake/m.cmake:2:3 {written}")])
+        self.assertEqual([fact for fact in found if isinstance(fact, PartlyRead)], [])
+
+    def test_a_function_a_macro_calls_sees_none_of_the_macro_s_arguments(self) -> None:
+        found = _listed(
+            "function(uses)",
+            "  add_compile_options(-u${flag})",
+            "endfunction()",
+            "macro(calls flag)",
+            "  uses()",
+            "endmacro()",
+            "calls(x)",
+        )
+        self.assertEqual([fact.option for fact in found if isinstance(fact, CompilerOption)], ["-u${flag}"])
+
+    def test_an_included_file_has_its_own_list_file_and_the_includer_s_come_back_after(self) -> None:
+        listed = "add_compile_options(-{d}${{CMAKE_CURRENT_LIST_DIR}} -{f}${{CMAKE_CURRENT_LIST_FILE}})"
+        files = {
+            "CMakeLists.txt": _lines(
+                "project(x)", "include(local.cmake)", "include(cmake/more.cmake)", listed.format(d="D", f="F")
+            ),
+            "local.cmake": listed.format(d="l", f="L") + "\n",
+            "cmake/more.cmake": listed.format(d="m", f="M") + "\n",
+        }
+        options = [fact.option for fact in _facts(files) if isinstance(fact, CompilerOption)]
+        self.assertEqual(options, ["-l.", "-Llocal.cmake", "-mcmake", "-Mcmake/more.cmake", "-D.", "-FCMakeLists.txt"])
+
+    def test_an_include_or_subdirectory_holds_in_the_builds_of_its_block_and_its_name(self) -> None:
+        """`include(${M})` inside `if(WIN32)`, `M` set under `if(MSVC)`: a.cmake is read for MSVC on Windows."""
+        files = {
+            "CMakeLists.txt": _lines(
+                "project(x)",
+                "if(MSVC)",
+                "  set(M a.cmake)",
+                "  set(D a)",
+                "endif()",
+                "if(WIN32)",
+                "  include(${M})",
+                "endif()",
+                "add_subdirectory(${D})",
+            ),
+            "a.cmake": "add_compile_options(-included)\n",
+            "a/CMakeLists.txt": "add_compile_options(-added)\n",
+        }
+        options = {fact.option: fact.applies for fact in _facts(files) if isinstance(fact, CompilerOption)}
+        self.assertEqual(options, {"-included": replace(MSVC, platforms=frozenset({"windows"})), "-added": MSVC})
+
+    def test_lists_nested_too_deeply_to_evaluate_are_noted_where_it_stops(self) -> None:
+        """Python's nesting stops the evaluation in deep.cmake's first command (raised here: mutation testing raises
+        the recursion limit, so no real depth is sure to reach it)."""
+        files = {"CMakeLists.txt": "project(x)\ninclude(deep.cmake)\n", "deep.cmake": "add_compile_options(-deep)\n"}
+        with mock.patch.object(evaluation, "step", side_effect=[None, None, RecursionError()]):
+            found = _facts(files)
+        notes = [(fact.subject, fact.reason) for fact in found if isinstance(fact, PartlyRead)]
+        self.assertEqual(notes, [("the CMake file deep.cmake", "nested too deeply to read")])
 
     def test_includes_that_would_never_end(self) -> None:
         files = {
@@ -479,10 +696,10 @@ class FileTests(unittest.TestCase):
         reason = "line 2: if() is never closed with endif()"
         self.assertEqual(unknowns, [("the CMake file CMakeLists.txt", reason, "CMakeLists.txt:2")])
         with mock.patch.object(evaluation, "MOST_COMMANDS", 3):
-            [unknown] = (fact for fact in _listed(*["set(A 1)"] * 5) if isinstance(fact, Unknown))
+            [note] = (fact for fact in _listed(*["set(A 1)"] * 5) if isinstance(fact, PartlyRead))
             # At the limit, every command is evaluated (upstream #303).
-            self.assertEqual([fact for fact in _listed(*["set(A 1)"] * 3) if isinstance(fact, Unknown)], [])
-        self.assertEqual(unknown.reason, "evaluation stopped after 3 commands")
+            self.assertEqual([fact for fact in _listed(*["set(A 1)"] * 3) if isinstance(fact, PartlyRead)], [])
+        self.assertEqual((str(note.origin), note.reason), ("CMakeLists.txt", "evaluation stopped after 3 commands"))
 
 
 PROPERTIES = (
@@ -493,6 +710,8 @@ PROPERTIES = (
     "set_property(GLOBAL PROPERTY CUSTOM x)",
     "set_property(TARGET app PROPERTY)",
     "set_property(SOURCE a.cpp PROPERTY COMPILE_OPTIONS -O0)",
+    # A last name with no value sets nothing.
+    "set_target_properties(app PROPERTIES CXX_STANDARD 17 ORPHAN)",
 )
 PROPERTY_OPTIONS = [
     ("-Wall", "app", ANY),
@@ -550,6 +769,7 @@ class CommandTests(unittest.TestCase):
                 ("CXX_EXTENSIONS", "app", "OFF"),
                 ("CXX_EXTENSIONS", "lib", "OFF"),
                 ("COMPILE_WARNING_AS_ERROR", "app", "ON"),
+                ("CXX_STANDARD", "app", "17"),
             ],
         )
 
@@ -797,7 +1017,7 @@ class BuiltTargetTests(unittest.TestCase):
 
 
 class ScopeTests(unittest.TestCase):
-    """Each option reaches the targets the build applies it to (docs/rules.md section 4, 2026-12-11)."""
+    """Each option reaches the targets the build applies it to (docs/reading.md, 2026-12-11)."""
 
     def test_an_interface_target_s_options_reach_the_targets_linking_it_through_its_alias(self) -> None:
         found = _facts(TEMPLATE)
@@ -850,6 +1070,44 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(_reaches(found, "-Wall"), {"early", "late"})
         self.assertEqual(_reaches(found, "-Wextra"), {"late"})
 
+    def test_an_option_reaches_by_its_scope_through_an_alias_and_below_its_directory(self) -> None:
+        """An INTERFACE option misses its own target; one set through an alias reaches the target; a subdirectory's
+        `add_compile_options` reaches its own targets, not the parent's defined after it."""
+        files = {
+            "CMakeLists.txt": _lines(
+                "project(x C)",
+                "add_library(lib l.c)",
+                "add_library(ns::lib ALIAS lib)",
+                "target_compile_options(lib INTERFACE -Wiface)",
+                "target_compile_options(ns::lib PRIVATE -Walias)",
+                "add_subdirectory(sub)",
+                "add_executable(root r.c)",
+            ),
+            "sub/CMakeLists.txt": _lines("add_compile_options(-Wsub)", "add_library(sublib s.c)"),
+        }
+        found = _facts(files)
+        reached = {option: _reaches(found, option) for option in ("-Wiface", "-Walias", "-Wsub")}
+        self.assertEqual(reached, {"-Wiface": frozenset(), "-Walias": {"lib"}, "-Wsub": {"sublib"}})
+
+    def test_a_subdirectory_has_the_flags_set_before_it_is_added(self) -> None:
+        """A subdirectory copies its parent's variables when added (#818): `-Wall` set after misses `sublib`, `-g` set
+        before reaches it, and the parent's own targets have its last value whenever defined."""
+        files = {
+            "CMakeLists.txt": _lines(
+                "project(x C)",
+                'set(CMAKE_C_FLAGS "-g")',
+                "add_subdirectory(sub)",
+                "add_executable(early early.c)",
+                'set(CMAKE_C_FLAGS "-Wall")',
+                "add_subdirectory(late)",
+            ),
+            "sub/CMakeLists.txt": "add_library(sublib s.c)\n",
+            "late/CMakeLists.txt": "add_library(latelib l.c)\n",
+        }
+        found = _facts(files)
+        self.assertEqual(_reaches(found, "-g"), {"sublib"})
+        self.assertEqual(_reaches(found, "-Wall"), {"early", "latelib"})
+
     def test_targets_count_only_where_the_build_defines_them(self) -> None:
         """Not in a lone `cmake -P` script, a function nothing calls, or a command not read (`qt_add_executable`)."""
         found = _facts(
@@ -860,6 +1118,13 @@ class ScopeTests(unittest.TestCase):
                     "target_compile_options(gui PRIVATE -Wall)",
                     "function(unused)",
                     "  add_executable(never c.cpp)",
+                    "endfunction()",
+                    # Called, but only by a function nothing calls.
+                    "function(inner)",
+                    "  add_library(lib a.c)",
+                    "endfunction()",
+                    "function(outer)",
+                    "  inner()",
                     "endfunction()",
                 ),
                 "cmake/check.cmake": "add_executable(script d.cpp)\n",
@@ -873,6 +1138,28 @@ class ScopeTests(unittest.TestCase):
 
 
 class PresetTests(unittest.TestCase):
+    def test_whole_build_settings_in_a_preset_or_not(self) -> None:
+        """A variable set for the whole build: in a preset, outside one, or either (#860)."""
+        preset = '{"configurePresets": [{"name": "ci", "cacheVariables": {"CMAKE_C_EXTENSIONS": "ON"}}]}'
+        build = "set(CMAKE_C_EXTENSIONS OFF)\n"
+        facts = project_facts({"CMakeLists.txt": build, "CMakePresets.json": preset})
+        for preset_only, paths in ((True, ["CMakePresets.json"]), (False, ["CMakeLists.txt"]), (None, None)):
+            with self.subTest(preset=preset_only):
+                found = sorted(
+                    each.origin.path for each in whole_build_settings(facts, "CMAKE_C_EXTENSIONS", preset=preset_only)
+                )
+                self.assertEqual(found, paths or ["CMakeLists.txt", "CMakePresets.json"])
+
+    def test_whole_build_settings_are_cmake_s_own_of_that_name_on_no_target(self) -> None:
+        name = "CMAKE_C_EXTENSIONS"
+        kept = build_setting(name, "OFF")
+        others = (
+            build_setting(name, "OFF", build_system="Meson", path="meson.build"),
+            build_setting("CMAKE_CXX_EXTENSIONS", "OFF"),
+            build_setting(name, "OFF", target="app"),
+        )
+        self.assertEqual(list(whole_build_settings(Facts([kept, *others]), name, preset=None)), [kept])
+
     def test_visible_presets_set_their_cache_variables_and_those_they_inherit(self) -> None:
         windows = frozenset({"windows"})
         self.assertEqual(
@@ -886,6 +1173,30 @@ class PresetTests(unittest.TestCase):
                 ("win", "C", "FALSE", windows),
             ],
         )
+
+    def test_each_directory_s_presets_are_placed_and_a_broken_file_is_unknown_beside_the_rest(self) -> None:
+        first = {"configurePresets": ["not a preset", {"name": "dev", "cacheVariables": {"A": "1"}}]}
+        second = {"configurePresets": [{"name": "dev", "cacheVariables": {"B": "2"}}]}
+        files = {"broken/CMakePresets.json": "{", "a/CMakePresets.json": json.dumps(first)}
+        facts = list(preset_facts({**files, "b/CMakePresets.json": json.dumps(second)}))
+        reason = "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+        broken = Origin(path="broken/CMakePresets.json")
+        unknown = Unknown(origin=broken, subject="the CMake presets", reason=reason, hides="settings", tools=("CMake",))
+        self.assertEqual([fact for fact in facts if isinstance(fact, Unknown)], [unknown])
+        placed = [(fact.origin.path, fact.origin.at, fact.value) for fact in facts if isinstance(fact, BuildSetting)]
+        at = ("configurePresets", "dev", "cacheVariables")
+        self.assertEqual(placed, [("a/CMakePresets.json", (*at, "A"), "1"), ("b/CMakePresets.json", (*at, "B"), "2")])
+
+    def test_a_preset_s_flags_reach_every_target_there_is(self) -> None:
+        presets = {"configurePresets": [{"name": "dev", "cacheVariables": {"CMAKE_CXX_FLAGS": "-Wall"}}]}
+        base = "cmake_minimum_required(VERSION 3.21)\nproject(a CXX)\n"
+        for build, reaches in ((base + "add_executable(app main.cpp)\n", frozenset({"app"})), (base, None)):
+            with self.subTest(reaches=reaches):
+                facts = project_facts(
+                    {"CMakeLists.txt": build, "main.cpp": "", "CMakePresets.json": json.dumps(presets)}
+                )
+                found = [fact for fact in facts.of(CompilerOption) if fact.origin.path == "CMakePresets.json"]
+                self.assertEqual([(fact.option, fact.reaches) for fact in found], [("-Wall", reaches)])
 
     def test_user_presets_inherit_the_projects(self) -> None:
         user = {"configurePresets": [{"name": "mine", "inherits": "ci", "cacheVariables": {"D": "1"}}]}
@@ -984,6 +1295,41 @@ class CustomTargetTests(unittest.TestCase):
             ],
         )
 
+    def test_a_custom_target_s_dependencies_end_at_the_next_keyword(self) -> None:
+        """`DEPENDS app COMMAND pytest tests`: app is the dependency; `pytest` and `tests` are no targets (#847)."""
+        lists = _lines(
+            "project(app)",
+            "add_custom_target(check DEPENDS app COMMAND pytest tests)",
+            "add_custom_target(app COMMAND echo app)",
+            "add_custom_target(pytest COMMAND echo not-a-dependency)",
+        )
+        files = {"CMakeLists.txt": lists, **github_job("build", "cmake --build build --target check")}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        self.assertEqual([fact.argv for fact in facts.of(Command) if fact.via], [("echo", "app"), ("pytest", "tests")])
+
+    def test_an_all_target_s_command_may_follow_all_and_only_its_own_keywords_end_depends(self) -> None:
+        """`OUTPUT` is `add_custom_command`'s keyword, not `add_custom_target`'s: here it names a target (#847)."""
+        lists = _lines(
+            "project(app)",
+            "add_custom_target(check ALL echo checked DEPENDS gen OUTPUT)",
+            "add_custom_target(gen COMMAND echo gen)",
+            "add_custom_target(OUTPUT COMMAND echo output)",
+        )
+        files = {"CMakeLists.txt": lists, **github_job("build", "cmake --build build --target check")}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        run = [fact.argv for fact in facts.of(Command) if fact.via]
+        self.assertEqual(run, [("echo", "gen"), ("echo", "output"), ("echo", "checked")])
+
+    def test_a_target_built_already_is_skipped_and_the_rest_still_run(self) -> None:
+        """`--target a all`: `a` is built once, and `b`, the other `ALL` target, still runs."""
+        lists = "project(app)\nadd_custom_target(a ALL COMMAND echo a)\nadd_custom_target(b ALL COMMAND echo b)\n"
+        files = {"CMakeLists.txt": lists, **github_job("build", "cmake --build build --target a all")}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        self.assertEqual([fact.argv for fact in facts.of(Command) if fact.via], [("echo", "a"), ("echo", "b")])
+
     def test_a_target_depending_on_a_custom_commands_output_runs_its_commands(self) -> None:
         self.assertEqual(
             _expanded("cmake --build build --target generated"),
@@ -1007,6 +1353,16 @@ class CustomTargetTests(unittest.TestCase):
                 facts = make_context(root).facts
                 self.assertEqual([fact.argv for fact in facts.of(Command) if fact.via], expected)
 
+    def test_a_cmake_script_has_its_own_directory_and_list_file(self) -> None:
+        script = (
+            "execute_process(COMMAND echo ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_FILE} ${CMAKE_SOURCE_DIR})\n"
+        )
+        files = {"CMakeLists.txt": "project(app)\n", "run.cmake": script, **github_job("test", "cmake -P run.cmake")}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        run = [(fact.argv, str(fact.origin)) for fact in facts.of(Command) if fact.via]
+        self.assertEqual(run, [(("echo", ".", "run.cmake", "."), "run.cmake:1:1 (execute_process)")])
+
     def test_a_cmake_script_that_cannot_be_evaluated_is_unknown(self) -> None:
         scripts = {
             "if(A)\n": "line 1: if() is never closed with endif()",
@@ -1023,6 +1379,31 @@ class CustomTargetTests(unittest.TestCase):
                     fact for fact in make_context(root).facts.of(Unknown) if fact.subject.startswith("the CMake script")
                 ]
             self.assertTrue(unknowns and unknowns[0].reason.startswith(reason), unknowns)
+
+    def test_a_cmake_script_nested_too_deeply_to_evaluate_is_unknown(self) -> None:
+        """Read in part, it hides commands: unknown, not a crash (#852)."""
+        files = {"run.cmake": "message(x)\n", **github_job("test", "cmake -P run.cmake")}
+        with temp_project(files) as root, mock.patch.object(evaluation, "step", side_effect=RecursionError):
+            unknowns = [(fact.subject, fact.reason) for fact in make_context(root).facts.of(Unknown)]
+        self.assertEqual(unknowns, [("the CMake script run.cmake", "nested too deeply to read")])
+
+    def test_a_cmake_script_run_in_its_folder_includes_its_neighbours(self) -> None:
+        files = {
+            "CMakeLists.txt": "project(app)\n",
+            "tools/run.cmake": "include(common.cmake)\nexecute_process(COMMAND run ${KIND})\n",
+            "tools/common.cmake": "set(KIND unit)\n",
+            **github_job("test", "cd tools && cmake -P run.cmake"),
+        }
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        self.assertEqual([fact.argv for fact in facts.of(Command) if fact.via], [("run", "unit")])
+
+    def test_a_cmake_script_s_problem_is_placed_where_it_is(self) -> None:
+        files = {"tools/bad.cmake": "set(A 1)\nif(A)\n", **github_job("test", "cmake -P tools/bad.cmake")}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        (unknown,) = (fact for fact in facts.of(Unknown) if fact.subject == "the CMake script tools/bad.cmake")
+        self.assertEqual((unknown.origin.path, unknown.origin.span), ("tools/bad.cmake", Span(2)))
 
     def test_a_build_without_targets_builds_every_all_target(self) -> None:
         expected = [(("echo", "built"), None, "CMakeLists.txt:5:1 (add_custom_target)")]
@@ -1051,6 +1432,9 @@ class GuardTests(unittest.TestCase):
             "else()",
             "endif()",
             'cmake_dependent_option(p_TESTS "" ON "PROJECT_IS_TOP_LEVEL;BUILD_TESTING" OFF)',
+            # Without its forced value, still its condition; an `option` has none.
+            'cmake_dependent_option(p_DOCS "" ON "BUILD_DOCS")',
+            'option(p_X "" ON EXTRA)',
         )
         guards = [fact.value for fact in found if isinstance(fact, Setting) and fact.key == "guard"]
         self.assertEqual(
@@ -1059,6 +1443,7 @@ class GuardTests(unittest.TestCase):
                 "CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR",
                 "NOT PROJECT_IS_TOP_LEVEL",
                 "PROJECT_IS_TOP_LEVEL;BUILD_TESTING",
+                "BUILD_DOCS",
             ],
         )
         self.assertTrue(
@@ -1397,3 +1782,27 @@ class TestExecutableTests(unittest.TestCase):
         )
         settings = [fact.value for fact in found if isinstance(fact, Setting) and fact.key == "test executable"]
         self.assertEqual(settings, [("other", True)])
+
+
+class FindProgramTests(unittest.TestCase):
+    """`find_program`: the variable holds the first name searched for, set where the call is."""
+
+    def test_the_first_name_searched_for(self) -> None:
+        found = [first_searched(words) for words in (["V", "a", "b"], ["V", "NAMES", "a", "b"], ["V"], ["V", "NAMES"])]
+        self.assertEqual(found, ["a", "a", None, None])
+
+    def test_the_variable_is_set_in_its_name_s_builds_and_what_uses_it_points_at_the_call(self) -> None:
+        build = """cmake_minimum_required(VERSION 3.21)
+project(a CXX)
+if(WIN32)
+  set(V TIDY)
+endif()
+find_program(${V} clang-tidy)
+find_program(T NAMES clang-tidy-18)
+set(CMAKE_CXX_CLANG_TIDY ${T})
+"""
+        facts = project_facts({"CMakeLists.txt": build})
+        found = {fact.name: fact for fact in facts.of(BuildSetting)}
+        self.assertEqual(found["TIDY"].applies, Applies(platforms=frozenset({"windows"})))
+        tidy = found["CMAKE_CXX_CLANG_TIDY"]
+        self.assertEqual((tidy.value, str(tidy.origin)), ("clang-tidy-18", "CMakeLists.txt:7:1 (find_program)"))

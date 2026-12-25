@@ -12,14 +12,26 @@ from project_validator.core import Check, Options, Placed, Result, Status
 from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.python import PYTHON
 from project_validator.facts import Facts, Origin, Unknown
+from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.facts.coverage import Granularity
-from project_validator.facts.tools import Tool, handling
-from project_validator.judging import answered_check, by_ecosystem, combined, judged
-from project_validator.policy import skipped_or_unknown, unknown
+from project_validator.facts.exit_status import AFTER_MERGE, ON_LABEL
+from project_validator.facts.structure import Unit
+from project_validator.facts.tools import CORRECTS, UNMAINTAINED, Tool, handling
+from project_validator.judging import (
+    FLOOR,
+    answered_check,
+    auxiliary_unit_roles,
+    by_ecosystem,
+    combined,
+    judged,
+    labelled,
+    not_enforced,
+)
+from project_validator.policy import lifted, skipped_or_unknown, unknown
 from project_validator.questions import Answer, LanguageAnswers
 from project_validator.questions.coverage import CoverageAnswer, GranularityAnswer
 from project_validator.questions.tooling import KnownTool, Ran, ToolAnswer, aspect_answers, extended, tool_answer
-from tests.support import make_context, temp_project
+from tests.support import Advised, make_context, temp_project
 
 
 class ResultTests(unittest.TestCase):
@@ -29,12 +41,55 @@ class ResultTests(unittest.TestCase):
             Result(status=Status.SKIP, message="no known tool formats Zig", details=("why",)),
         )
 
-    def test_statuses_are_ordered_by_severity(self) -> None:
-        statuses = (Status.ERROR, Status.SKIP, Status.WARN, Status.PASS, Status.FAIL)
+    def test_statuses_are_ordered_by_severity_a_fail_above_an_unknown(self) -> None:
+        statuses = (Status.UNKNOWN, Status.SKIP, Status.WARN, Status.PASS, Status.FAIL)
         self.assertEqual(
             sorted(statuses, key=lambda status: status.severity),
-            [Status.SKIP, Status.PASS, Status.WARN, Status.FAIL, Status.ERROR],
+            [Status.SKIP, Status.PASS, Status.WARN, Status.UNKNOWN, Status.FAIL],
         )
+
+    def test_folding_keeps_each_language_s_lines(self) -> None:
+        """Upstream #877: a FAIL that reaches part of its code keeps that part when folded beside another language."""
+        partly = Result(status=Status.FAIL, message="", share=0.6, floor=0.6)
+        late = Result(status=Status.WARN, message="", causes=("after-merge",))
+        self.assertAlmostEqual(labelled({"C": partly, "Objective-C": late}).fill, (0.6 + 0.5) / 2)
+        # Weighed by each language's lines: 300 of C, 100 of Objective-C.
+        folded = labelled({"C": partly, "Objective-C": late}, {"C": 300, "Objective-C": 100})
+        self.assertIs(folded.status, Status.FAIL)
+        self.assertAlmostEqual(folded.fill, 0.75 * 0.6 + 0.25 * 0.5)
+        # Folded warnings keep what holds them below the bar.
+        gated = Result(status=Status.WARN, message="", floor=0.5, causes=("after-merge",))
+        warned = labelled({"C": gated, "Objective-C": Result.passed("")}, {"C": 100, "Objective-C": 100})
+        self.assertEqual(warned.histogram, (((), 0.75), (("after-merge",), 0.25)))
+
+    def test_folding_keeps_each_language_s_lines_by_cause(self) -> None:
+        """#937: the folded lines are each language's, weighed by its lines, under their own causes."""
+        lines = (((), 0.5), (("after-merge",), 0.25), (("absent",), 0.25))
+        partly = Result(status=Status.FAIL, message="", lines=lines)
+        late = Result(status=Status.WARN, message="", causes=("core-only",))
+        folded = labelled({"C": partly, "Objective-C": late}, {"C": 300, "Objective-C": 100})
+        self.assertIs(folded.status, Status.FAIL)
+        self.assertEqual(
+            folded.histogram, (((), 0.375), (("after-merge",), 0.1875), (("absent",), 0.1875), (("core-only",), 0.25))
+        )
+        warned = labelled({"C": late, "Objective-C": Result.passed("")})
+        self.assertEqual(warned.histogram, ((("core-only",), 0.5), ((), 0.5)))
+
+    def test_each_language_weighs_at_least_the_floor(self) -> None:
+        """#959: a language with no product lines (a tool's settings file) keeps lines of its own, at least `FLOOR`
+        of the place before the shares add up, as the score weighs sizes."""
+        for failed in (Result.failed("not checked"), Result(status=Status.WARN, message="", causes=("after-merge",))):
+            with self.subTest(status=failed.status):
+                folded = labelled({"TOML": failed, "YAML": Result.passed("")}, {"TOML": 0, "YAML": 5})
+                self.assertIs(folded.status, failed.status)
+                self.assertAlmostEqual(dict(folded.histogram)[()], 1 / (1 + FLOOR))
+        # Above the floor, the lines decide.
+        folded = labelled({"C": Result.failed(""), "C++": Result.passed("")}, {"C": 30, "C++": 70})
+        self.assertAlmostEqual(folded.fill, 0.7)
+
+    def test_a_fail_beside_an_unknown_folds_to_fail(self) -> None:
+        folded = labelled({"C": Result(status=Status.UNKNOWN, message="not read"), "C++": Result.failed("no gate")})
+        self.assertIs(folded.status, Status.FAIL)
 
 
 class SkippedOrUnknownTests(unittest.TestCase):
@@ -56,7 +111,7 @@ class SkippedOrUnknownTests(unittest.TestCase):
         self.assertEqual(
             settled, unknown("whether CI enforces the formatting", ("ci.yml: not read",), "consider zig fmt --check")
         )
-        self.assertEqual(settled.status if settled else None, Status.ERROR)
+        self.assertEqual(settled.status if settled else None, Status.UNKNOWN)
         self.assertIsNone(self._settled(Answer.UNKNOWN, allow_unknown=True))
 
     def test_unread_reusable_workflows_and_actions_are_checked_first(self) -> None:
@@ -74,6 +129,47 @@ class SkippedOrUnknownTests(unittest.TestCase):
         self.assertIsNone(self._settled(Answer.NO))
 
 
+class UnknownRuleTests(unittest.TestCase):
+    """docs/rules.md section 1: what is not read lifts a shortfall it could make good (rule 2) and lowers a result
+    resting on a setting it may undo (rule 3), each keeping what was found as its floor."""
+
+    FOUND = Result(status=Status.WARN, message="m", details=("d",), share=0.5, causes=("core-only",))
+
+    def test_a_shortfall_what_is_not_read_could_make_good_is_unknown_with_its_fill_as_floor(self) -> None:
+        found = lifted(self.FOUND, ("ci.yml: not read",), "whether it holds", allow_unknown=False)
+        expected = unknown("whether it holds", ("ci.yml: not read",), "d")
+        self.assertEqual((found.message, found.details), (expected.message, expected.details))
+        self.assertEqual((found.floor, found.share), (self.FOUND.fill, 0.5))
+
+    def _unsettled(self, given: Result) -> Result:
+        """`given`, judged where a setting of clang-format's is in a file not read."""
+        answer = replace(_answer("C", ".", "clang-format"), unsettled=("x.cmake: not read",))
+        with temp_project({"a.c": ""}) as root:
+            return judged(
+                frozenset({"C"}),
+                make_context(root),
+                lambda language, _facts: LanguageAnswers(language=language, units=(answer,)),
+                lambda _answer, *, allow_unknown=False: given,
+                "formatting",
+            )
+
+    def test_nothing_unread_a_pass_or_unknowns_allowed_leave_it_as_it_is(self) -> None:
+        passed = replace(self.FOUND, status=Status.PASS)
+        for result, unread, allowed in ((self.FOUND, (), False), (passed, ("u",), False), (self.FOUND, ("u",), True)):
+            with self.subTest(status=result.status, unread=unread, allowed=allowed):
+                self.assertIs(lifted(result, unread, "a", allow_unknown=allowed), result)
+
+    def test_a_result_resting_on_a_setting_not_read_is_unknown_keeping_its_details_and_share(self) -> None:
+        found = self._unsettled(self.FOUND)
+        expected = unknown("m, but whether its settings leave it in effect", ("x.cmake: not read",), "d")
+        self.assertEqual((found.status, found.details), (Status.UNKNOWN, expected.details))
+        self.assertEqual((found.floor, found.share), (self.FOUND.fill, 0.5))
+
+    def test_a_failure_resting_on_a_setting_not_read_stays_a_failure(self) -> None:
+        found = self._unsettled(Result.failed("bad"))
+        self.assertEqual((found.status, found.message), (Status.FAIL, "bad"))
+
+
 class CombinedTests(unittest.TestCase):
     PASSED, FAILED, SKIPPED = Result.passed("fine"), Result.failed("bad"), Result.skipped("n/a")
 
@@ -88,10 +184,17 @@ class CombinedTests(unittest.TestCase):
         self.assertEqual(self._combined({"c": self.SKIPPED, "d": self.SKIPPED}), self.SKIPPED)
 
     def test_results_that_differ_are_labelled_and_the_worst_wins(self) -> None:
-        self.assertEqual(
-            self._combined({"c": self.PASSED, "d": self.FAILED}),
-            Result(status=Status.FAIL, message="C: fine; D: bad"),
-        )
+        found = self._combined({"c": self.PASSED, "d": self.FAILED})
+        self.assertEqual(found, Result(status=Status.FAIL, message="C: fine; D: bad"))
+        self.assertEqual(found.histogram, (((), 0.5), (("absent",), 0.5)))  # C's lines still fill
+
+    def test_results_that_differ_only_in_their_lines_keep_each_subjects_lines(self) -> None:
+        """Equal by message and status, but C fills nothing and D half: the lines are the mean of both (review of
+        PR 94)."""
+        none = Result(status=Status.FAIL, message="bad", lines=((("absent",), 1.0),))
+        half = Result(status=Status.FAIL, message="bad", lines=(((), 0.5), (("absent",), 0.5)))
+        found = self._combined({"c": none, "d": half})
+        self.assertEqual(sorted(found.histogram), [((), 0.25), (("absent",), 0.75)])
 
     def test_labels_see_the_keys_that_are_kept(self) -> None:
         """A label may depend on what else is named: `judged` names a language only when several are."""
@@ -229,18 +332,59 @@ class ExtendedAnswersTests(unittest.TestCase):
 
 class PlacesTests(unittest.TestCase):
     def _judged(
-        self, answers_by_place: dict[tuple[str, str], ToolAnswer], statuses: dict[tuple[str, str], Result]
+        self,
+        answers_by_place: dict[tuple[str, str], ToolAnswer],
+        statuses: dict[tuple[str, str], Result],
+        files: dict[str, str] | None = None,
+        auxiliary: dict[str, dict[str, tuple[str, ...]]] | None = None,
     ) -> Result:
         def answers(language: str, facts: Facts) -> LanguageAnswers[ToolAnswer]:
             return LanguageAnswers(
-                language=language, units=tuple(a for (lang, _), a in answers_by_place.items() if lang == language)
+                language=language,
+                units=tuple(a for (lang, _), a in answers_by_place.items() if lang == language),
+                auxiliary=(auxiliary or {}).get(language, {}),
             )
 
         def judge(answer: ToolAnswer, /, *, allow_unknown: bool = False) -> Result:
             return statuses[(answer.language, answer.unit)]
 
-        with temp_project({"a.c": "", "b.cpp": ""}) as root:
-            return judged(frozenset({"C", "C++"}), make_context(root), answers, judge)
+        with temp_project(files or {"a.c": "", "b.cpp": ""}) as root:
+            return judged(frozenset({"C", "C++"}), make_context(root), answers, judge, "formatting")
+
+    def test_a_place_weighs_each_language_by_its_product_lines(self) -> None:
+        """30 lines of C pass and 10 of C++ fail: the place fills 0.75 (#930)."""
+        both = {("C", "."): _answer("C", ".", "clang-format"), ("C++", "."): _answer("C++", ".", "clang-format")}
+        statuses = {("C", "."): Result.passed("fine"), ("C++", "."): Result.failed("bad")}
+        result = self._judged(both, statuses, files={"a.c": "int x;\n" * 30, "b.cpp": "int y;\n" * 10})
+        [placed] = result.places
+        self.assertAlmostEqual(placed.result.fill, 0.75)
+
+    def test_a_language_of_auxiliary_code_is_named_so_in_its_place(self) -> None:
+        both = {("C", "."): _answer("C", ".", "clang-format"), ("C++", "."): _answer("C++", ".", "clang-format")}
+        statuses = {("C", "."): Result.passed("fine"), ("C++", "."): Result.failed("bad")}
+        result = self._judged(both, statuses, auxiliary={"C": {".": ("tests",)}})
+        # Its C++ is product: C has a place of its own (#934).
+        self.assertEqual(
+            [(placed.result.message, placed.auxiliary) for placed in result.places], [("bad", ()), ("fine", ("tests",))]
+        )
+        self.assertEqual(result.message, f"C ({auxiliary_label(('tests',))}): fine; C++: bad")
+
+    def test_a_unit_of_auxiliary_code_alone_is_named_so_in_its_place(self) -> None:
+        units = {
+            ("C", "tests"): _answer("C", "tests", "clang-format"),
+            ("C", "docs"): _answer("C", "docs", "clang-format"),
+        }
+        statuses = {place: Result.passed("fine") for place in units}
+        result = self._judged(units, statuses, auxiliary={"C": {"tests": ("tests",), "docs": ("docs",)}})
+        self.assertEqual(
+            {placed.unit: placed.auxiliary for placed in result.places}, {"tests": ("tests",), "docs": ("docs",)}
+        )
+
+    def test_no_unit_in_the_languages_skips_saying_so(self) -> None:
+        result = self._judged({}, {})
+        self.assertEqual(
+            (result.status, result.message), (Status.SKIP, "no unit of the project is written in these languages")
+        )
 
     def test_one_place_per_unit_with_the_tools_that_ran(self) -> None:
         result = self._judged(
@@ -248,6 +392,7 @@ class PlacesTests(unittest.TestCase):
             {("C", "."): Result.passed("fine"), ("C++", "."): Result.failed("bad")},
         )
         self.assertEqual(result, Result(status=Status.FAIL, message="C: fine; C++: bad"))
+        self.assertEqual(result.histogram, (((), 0.5), (("absent",), 0.5)))
         self.assertEqual(
             result.places,
             (
@@ -259,6 +404,39 @@ class PlacesTests(unittest.TestCase):
                 ),
             ),
         )
+
+    def test_a_unit_with_product_and_auxiliary_languages_has_a_place_for_each(self) -> None:
+        """#934: C that --auxiliary names fails beside passing C++ in one unit; only its own place is auxiliary."""
+        result = self._judged(
+            {("C", "."): _answer("C", ".", "astyle"), ("C++", "."): _answer("C++", ".", "clang-format")},
+            {("C", "."): Result.failed("bad"), ("C++", "."): Result.passed("fine")},
+            auxiliary={"C": {".": ("scripts",)}},
+        )
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertEqual(
+            [(place.unit, place.result.status, place.tools, place.auxiliary) for place in result.places],
+            [(".", Status.PASS, ("clang-format",), ()), (".", Status.FAIL, ("astyle",), ("scripts",))],
+        )
+        # With no lines the product code weighs it all; with lines, each its languages' share.
+        self.assertEqual([place.part for place in result.places], [1.0, 0.0])
+        lines = self._judged(
+            {("C", "."): _answer("C", ".", "astyle"), ("C++", "."): _answer("C++", ".", "clang-format")},
+            {("C", "."): Result.failed("bad"), ("C++", "."): Result.passed("fine")},
+            auxiliary={"C": {".": ("scripts",)}},
+            files={"a.c": "int x;\n" * 10, "b.cpp": "int y;\n" * 30},
+        )
+        self.assertEqual([place.part for place in lines.places], [0.75, 0.25])
+
+    def test_auxiliary_languages_of_one_unit_share_a_place_each_named(self) -> None:
+        result = self._judged(
+            {("C", "."): _answer("C", ".", "astyle"), ("C++", "."): _answer("C++", ".", "clang-format")},
+            {("C", "."): Result.failed("bad"), ("C++", "."): Result.passed("fine")},
+            auxiliary={"C": {".": ("scripts",)}, "C++": {".": ("scripts",)}},
+        )
+        [placed] = result.places
+        label = auxiliary_label(("scripts",))
+        self.assertEqual(placed.result.message, f"C ({label}): bad; C++ ({label}): fine")
+        self.assertEqual(placed.auxiliary, ("scripts",))
 
     def test_coverage_places_name_the_tools_of_every_granularity_once(self) -> None:
         answer = CoverageAnswer(
@@ -273,7 +451,9 @@ class PlacesTests(unittest.TestCase):
             return LanguageAnswers(language=language, units=(answer,))
 
         with temp_project({"a.c": ""}) as root:
-            result = judged(frozenset({"C"}), make_context(root), answers, lambda found, /, **_: Result.passed("ok"))
+            result = judged(
+                frozenset({"C"}), make_context(root), answers, lambda found, /, **_: Result.passed("ok"), "coverage"
+            )
         self.assertEqual([placed.tools for placed in result.places], [("gcovr", "lcov")])
 
     def test_places_do_not_take_part_in_equality_and_survive_with_details(self) -> None:
@@ -313,11 +493,25 @@ BENCHMARK = MappingProxyType(
 
 
 class AuxiliaryUnitTests(unittest.TestCase):
-    """A test or docs unit only warns, while a product unit is judged too (#183); benchmarks are product (rule 3)."""
+    """A unit of tests or templates, and a documentation site beside product code, are auxiliary: labelled, half
+    weight, their FAIL a FAIL (#934); benchmarks are product (docs/rules.md section 3)."""
 
     def _result(self, files: Mapping[str, str]) -> Result:
         with temp_project(files) as root:
             return static_analysis.run(make_context(root))
+
+    def test_units_are_auxiliary_only_beside_a_product_unit_with_code_of_its_own(self) -> None:
+        def unit(directory: str, role: str, *languages: str) -> Unit:
+            return Unit(origin=Origin(path=directory), build_systems=(), languages=frozenset(languages), role=role)
+
+        tests, templates = unit("tests", "test", "Python"), unit("templates", "template", "Python")
+        # A product with code: every unit of tests is auxiliary, code or not; a template is product in its language
+        # (#811).
+        self.assertEqual(
+            auxiliary_unit_roles(Facts([unit(".", "product", "C++"), tests, templates])), {"tests": "test"}
+        )
+        # A product with no code of its own: the tests are the code, not auxiliary.
+        self.assertEqual(auxiliary_unit_roles(Facts([unit(".", "product"), tests])), {})
 
     def test_a_benchmark_units_failure_beside_a_passing_product_fails(self) -> None:
         result = self._result({**PRODUCT, **BENCHMARK})
@@ -326,11 +520,14 @@ class AuxiliaryUnitTests(unittest.TestCase):
         self.assertFalse(any("auxiliary code" in detail for detail in result.details), result)
         self.assertFalse(any("benches is benchmark code" in detail for detail in result.details), result)
 
-    def test_a_template_units_failure_beside_a_passing_product_warns_saying_why(self) -> None:
+    def test_a_template_units_failure_beside_a_passing_product_fails_as_product(self) -> None:
+        """A template is product in its target language (#811)."""
         template = {"template/Cargo.toml": "[package]\nname = 'new'\nversion = '0.1.0'\n", "template/src/lib.rs": ""}
         result = self._result({**PRODUCT, **template})
-        self.assertEqual(result.status, Status.WARN, result)
-        self.assertIn("Rust: a warning, not a failure: template is template code, not the product's", result.details)
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertIn("Rust: no static analyzer runs", result.message)
+        [rust] = [place for place in result.places if place.ecosystem == "Rust"]
+        self.assertEqual(rust.auxiliary, ())
 
     def test_a_benchmark_unit_alone_is_judged_as_it_is(self) -> None:
         result = self._result(BENCHMARK)
@@ -342,14 +539,23 @@ class AuxiliaryUnitTests(unittest.TestCase):
         ci = {".github/workflows/ci.yml": PRODUCT[".github/workflows/ci.yml"]}
         result = self._result({**docs, **ci})
         self.assertEqual(result.status, Status.FAIL, result)
+        self.assertEqual([place.auxiliary for place in result.places], [()] * len(result.places))
 
-    def test_a_documentation_sites_failure_beside_a_passing_product_warns(self) -> None:
+    def test_a_documentation_site_beside_a_product_in_another_language_is_auxiliary(self) -> None:
+        """The site's own Python (conf.py) is no product language: the Rust crate is."""
+        crate = {"Cargo.toml": "[package]\nname = 'app'\nversion = '0.1.0'\n", "src/lib.rs": ""}
+        docs = {"docs/conf.py": 'project = "app"\n', "docs/index.rst": "App\n===\n"}
+        result = self._result({**crate, **docs})
+        [site] = [place for place in result.places if place.ecosystem == "Documentation site"]
+        self.assertEqual(site.auxiliary, ("only in docs code",))
+
+    def test_a_documentation_sites_failure_beside_a_passing_product_fails_as_auxiliary_code(self) -> None:
         docs = {"docs/conf.py": 'project = "app"\n', "docs/index.rst": "App\n===\n"}
         result = self._result({**PRODUCT, **docs})
-        self.assertEqual(result.status, Status.WARN, result)
-        self.assertTrue(
-            any("a warning, not a failure: the documentation site is not the product" in d for d in result.details),
-            result,
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertEqual(
+            [(place.ecosystem, place.auxiliary) for place in result.places],
+            [("Documentation site", ("only in docs code",)), ("Python", ())],
         )
 
 
@@ -361,6 +567,58 @@ class AfterMergeTests(unittest.TestCase):
         with temp_project(files) as root:
             result = static_analysis.run(make_context(root))
         self.assertEqual(
-            (result.status, result.message, result.held),
-            (Status.WARN, "ruff check runs only after merge", "after-merge"),
+            (result.status, result.message, result.causes),
+            (Status.WARN, "ruff check runs only after merge", ("after-merge",)),
         )
+
+
+class NotEnforcedTests(unittest.TestCase):
+    """A failure whose tools run but cannot fail CI, as each rung says it."""
+
+    FAILED = Result.failed("no gate")
+
+    def _said(self, *tools: tuple[str, str], check: str = "static-analysis") -> Result:
+        return not_enforced(self.FAILED, Advised(tools), check)
+
+    def test_the_other_runs_that_cannot_gate_are_counted_once_each(self) -> None:
+        one_more = self._said(("ruff", "continue-on-error"), ("ruff", "allow_failure"), ("mypy", "continue-on-error"))
+        self.assertEqual(one_more.message, "ruff cannot fail CI (continue-on-error) (and 1 more run that cannot gate)")
+        two_more = self._said(("ruff", "continue-on-error"), ("mypy", "x"), ("pylint", "y"))
+        self.assertEqual(two_more.message, "ruff cannot fail CI (continue-on-error) (and 2 more runs that cannot gate)")
+        self.assertEqual(self._said(("ruff", "continue-on-error")).message, "ruff cannot fail CI (continue-on-error)")
+
+    def test_weaker_runs_are_named_together_with_each_reason_once(self) -> None:
+        found = self._said(("ruff", CORRECTS), ("black", UNMAINTAINED), ("ruff", CORRECTS))
+        self.assertEqual(
+            (found.status, found.message, found.causes),
+            (
+                Status.WARN,
+                "ruff, black runs, but corrects what it can and fails only on the rest; is unmaintained",
+                ("fix-mode",),
+            ),
+        )
+
+    def test_a_run_on_a_label_says_so_without_its_it(self) -> None:
+        found = self._said(("ruff", ON_LABEL))
+        self.assertEqual(
+            (found.status, found.message, found.causes),
+            (
+                Status.WARN,
+                "ruff runs only when a pull request is labelled, so it warns: a change nobody labels is not checked",
+                ("labelled-pr",),
+            ),
+        )
+
+    def test_runs_after_merge_are_named_together_and_pass_where_a_schedule_counts(self) -> None:
+        late = (("ruff", AFTER_MERGE), ("mypy", AFTER_MERGE))
+        warned = self._said(*late)
+        self.assertEqual((warned.status, warned.message), (Status.WARN, "ruff, mypy runs only after merge"))
+        passed = self._said(*late, check="fuzz-testing")
+        self.assertEqual(
+            (passed.status, passed.message, len(passed.details)),
+            (Status.PASS, "ruff, mypy runs after merge, which counts for this check", 2),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,19 +2,34 @@
 
 from __future__ import annotations
 
+import posixpath
 import unittest
+from dataclasses import replace
 
-from project_validator.build_systems.make import parse_makefile
+from project_validator.build_systems.make import (
+    Includes,
+    Makefile,
+    Rule,
+    _directory,
+    _recipe,
+    _rule,
+    _stem,
+    _substituted,
+    parse_makefile,
+    read_makefile,
+)
 from project_validator.build_systems.model import C_FAMILY
+from project_validator.build_systems.plain_make import _program
 from project_validator.c_family.test_scripts import script
 from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.core import Result, Status
-from project_validator.facts import Command, Origin, PartlyRead
+from project_validator.facts import Command, Origin, PartlyRead, Unknown
 from project_validator.facts.build import Applies, CompilerOption
 from project_validator.facts.conditions import ALWAYS
 from project_validator.facts.structure import Unit
+from project_validator.includes import Chain
 from project_validator.runner import run_check
 from tests.support import command, facts_with_steps, github_job, make_context, temp_project
 
@@ -68,6 +83,27 @@ def _units(files: dict[str, str]) -> list[tuple[str, tuple[str, ...]]]:
         return [(unit.directory, unit.build_systems) for unit in make_context(root).facts.of(Unit)]
 
 
+class WindowsProgramTests(unittest.TestCase):
+    """A program named with a Windows folder or suffix is the program (#857: `facts.arguments.program`)."""
+
+    def test_a_recipe_line_s_compiler_by_its_name(self) -> None:
+        for line in (
+            "@gcc -c a.c",
+            "-gcc -c a.c",
+            "gcc -c a.c",
+            "gcc.exe -c a.c",
+            "C:\\mingw\\bin\\gcc -c a.c",
+            "@$(Q)/usr/bin/gcc -c a.c",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(_program(line), "gcc")
+
+    def test_a_variable_only_in_the_program_s_windows_folder_still_names_it(self) -> None:
+        origin = Origin(path="Makefile")
+        self.assertNotIsInstance(_recipe("$(TOOLS)\\bin\\gen.exe x", origin), Unknown)
+        self.assertIsInstance(_recipe("$(GEN) x", origin), Unknown)
+
+
 class MakefileReadingTests(unittest.TestCase):
     def test_a_target_specific_assignment_is_kept_apart_from_the_rules(self) -> None:
         """A target-specific `usan: CFLAGS = …` is not a rule and adds no prerequisites."""
@@ -83,6 +119,65 @@ class MakefileReadingTests(unittest.TestCase):
         makefile = parse_makefile("TESTS != echo *.sh\nSYSTEM != uname -s | tr A-Z a-z\n")
         self.assertEqual([setting.text for setting, _ in makefile.variables["TESTS"]], ["*.sh"])
         self.assertNotIn("SYSTEM", makefile.variables)
+
+
+def _included(files: dict[str, str], path: str = "Makefile") -> Makefile:
+    """The makefile at `path`, reading the includes it names from `files`."""
+    includes = Includes(posixpath.dirname(path), files.__contains__, files.__getitem__)
+    return parse_makefile(files[path], includes=includes, chain=Chain.start(path))
+
+
+class IncludeTests(unittest.TestCase):
+    def test_an_include_is_read_from_the_makefile_s_directory_in_the_builds_that_name_it(self) -> None:
+        """`CONF` is ci.mk only in CI, where the include is not read: dev.mk alone is (#816)."""
+        files = {
+            "src/Makefile": "ifdef CI\nCONF = ci.mk\nelse\nCONF = dev.mk\nendif\nifndef CI\ninclude $(CONF)\nendif\n"
+            "include a.mk b.mk\n",
+            "src/ci.mk": "C = ci\n",
+            "src/dev.mk": "D = dev\n",
+            "src/a.mk": "A = 1\n",
+            "src/b.mk": "B = 2\n",
+        }
+        makefile = _included(files, "src/Makefile")
+        self.assertEqual(makefile.includes, ["ci.mk", "dev.mk", "a.mk", "b.mk"])
+        read = {name: [value.text for value, _ in makefile.variables.get(name, [])] for name in "CDAB"}
+        self.assertEqual(read, {"C": [], "D": ["dev"], "A": ["1"], "B": ["2"]})
+
+    def test_each_refused_include_is_a_problem_but_a_missing_one_is_not(self) -> None:
+        files = {"Makefile": "include Makefile a.mk\n-include deps.d\n", "a.mk": "A = 1\ninclude Makefile\n"}
+        makefile = _included(files)
+        cycles = ["Makefile includes itself, through Makefile", "Makefile includes itself, through Makefile → a.mk"]
+        self.assertEqual(makefile.problems, cycles)
+        self.assertIn("A", makefile.variables)
+
+    def test_what_make_rejects_is_kept_for_every_file_read(self) -> None:
+        makefile = _included({"Makefile": "include a.mk\nifdef X\n", "a.mk": "ifeq (1,1)\n"})
+        rejected = [(path, error.message) for path, error in makefile.errors]
+        never_closed = "is never closed with endif"
+        self.assertEqual(rejected, [("Makefile", f"the ifdef {never_closed}"), ("a.mk", f"the ifeq {never_closed}")])
+
+    def test_without_a_chain_no_include_is_read(self) -> None:
+        files = {"a.mk": "A = 1\n"}
+        makefile = parse_makefile("include a.mk\n", includes=Includes("", files.__contains__, files.__getitem__))
+        self.assertNotIn("A", makefile.variables)
+
+    def test_a_project_makefile_s_includes_are_beside_it_and_it_is_no_automake_file(self) -> None:
+        files = {"src/Makefile": "include flags.mk\nall:\n\t$(AM_V_CC)cc\n", "src/flags.mk": "F = 1\n"}
+        with temp_project(files) as root:
+            makefile = read_makefile(make_context(root), "src/Makefile")
+        self.assertIn("F", makefile.variables)
+        self.assertNotIn("AM_V_CC", makefile.variables)
+
+    def test_a_recipe_line_after_a_rule_in_no_build_belongs_to_no_rule(self) -> None:
+        for text in (
+            "all:\n\ta\nvpath x y\nifeq (a,b)\nfoo:\nendif\n\tb\n",
+            "ifeq (a,b)\nfoo:\nendif\n\tb\nall:\n\ta\n",
+        ):
+            with self.subTest(text=text):
+                recipes = {
+                    name: [step.text for step in rule.recipe] for name, rule in parse_makefile(text).rules.items()
+                }
+                self.assertEqual(recipes, {"all": ["a"]})
 
 
 class RecognitionTests(unittest.TestCase):
@@ -136,6 +231,19 @@ class OptionTests(unittest.TestCase):
         expected = {("-O2", C, False), ("-Wshadow", C, False), ("-DNDEBUG", both, False), linked}
         self.assertEqual(options, expected)
 
+    def test_an_included_makefile_is_read_in_place(self) -> None:
+        """Its definitions come at the include line: a later `+=` appends to them, a later `=` replaces them, and one
+        it makes adds to the includer's (#816)."""
+        cases = {
+            "before": ("include config.mk\nCFLAGS += -Wall\n", "CFLAGS = -O2 -Werror\n", {"-O2", "-Werror", "-Wall"}),
+            "after": ("CFLAGS = -O2\ninclude config.mk\n", "CFLAGS += -Werror\n", {"-O2", "-Werror"}),
+            "replaced": ("include config.mk\nCFLAGS = -Wall\n", "CFLAGS = -Werror\n", {"-Wall"}),
+        }
+        for case, (makefile, included, expected) in cases.items():
+            with self.subTest(case=case):
+                files = {"Makefile": f"{makefile}app: app.o\n", "config.mk": included, "app.c": ""}
+                self.assertEqual({option for option, _ in _options(_facts(files))}, expected)
+
     def test_a_target_s_own_flags_are_set_on_it(self) -> None:
         makefile = "CFLAGS = -O3\nifdef CI\nusan: CFLAGS = $(CFLAGS) -fsanitize=undefined\nendif\n"
         makefile += "build: OBJ := -x\napp: app.o\n"
@@ -157,6 +265,22 @@ class OptionTests(unittest.TestCase):
         self.assertIn(("-Wall", None), _options(found))
         notes = [(fact.subject, fact.reason) for fact in found if isinstance(fact, PartlyRead)]
         self.assertEqual(notes, [("the file Makefile", "the ifdef is never closed with endif")])
+
+    def test_an_included_makefile_make_rejects_is_noted_too(self) -> None:
+        """Its errors are noted against it, read once with the makefile including it (#855)."""
+        files = {
+            "Makefile": "include config.mk\nCFLAGS += -g\napp: app.o\n",
+            "config.mk": "CFLAGS = -Wall\nifeq ($(X),1)\n",
+            "app.c": "",
+        }
+        found = _facts(files)
+        self.assertIn(("-Wall", None), _options(found))
+        notes = [(str(fact.origin), fact.subject, fact.reason) for fact in found if isinstance(fact, PartlyRead)]
+        self.assertEqual(notes, [("config.mk:2", "the file config.mk", "the ifeq is never closed with endif")])
+
+    def test_a_vendored_makefile_is_not_read_and_the_ones_after_it_are(self) -> None:
+        files = {"external/Makefile": "CFLAGS = -Wvendored\n", "src/Makefile": "CFLAGS = -Wall\n", "src/app.c": ""}
+        self.assertEqual(list(_options(_facts(files))), [("-Wall", None)])
 
     def test_the_makefile_s_warning_flags_count(self) -> None:
         """Stockfish's strict flags (upstream #487); `-W` is GCC's old spelling of `-Wextra`."""
@@ -249,6 +373,24 @@ class TestScriptTests(unittest.TestCase):
                 self.assertEqual(script(command(line)), path)
         self.assertIsNone(script(Command(origin=Origin(path="ci.yml"), job="job", argv=(), line="")))
 
+    def test_an_interpreter_s_option_value_is_not_its_script(self) -> None:
+        """`bash -o pipefail tests/run.sh` runs tests/run.sh, not `pipefail` (#837)."""
+        for line, path in (
+            ("bash -o pipefail tests/run.sh", "tests/run.sh"),
+            ("sh -eo pipefail tests/run.sh", "tests/run.sh"),
+            ("python3 -W error tests/t.py", "tests/t.py"),
+            ("python3 -X dev -Werror tests/t.py", "tests/t.py"),
+            ("perl -I lib t/a.t", "t/a.t"),
+            ("ruby -I lib -r helper test/a.rb", "test/a.rb"),
+            ("node --require ts-node/register test/a.js", "test/a.js"),
+            ("bash -O extglob tests/run.sh", "tests/run.sh"),
+            ("perl -Ilib t/a.t", "t/a.t"),
+            ("node --require=ts-node/register test/a.js", "test/a.js"),
+            ("tclsh -o tests/a.tcl", "tests/a.tcl"),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(script(command(line)), path)
+
     def test_a_script_that_is_not_the_tests_runs_none(self) -> None:
         files = {**KILO, "scripts/build.sh": "", "tests/data.txt": ""}
         for line in ("./scripts/build.sh", "python3 -m tests", "sh -e", "cat tests/data.txt", "./tests/missing.sh"):
@@ -266,6 +408,37 @@ class BuildOutputTests(unittest.TestCase):
         with temp_project({**STOCKFISH, "CMakeLists.txt": "project(x)\n", ".gitignore": "*.o\n"}) as root:
             result = run_check(vcs_ignore, make_context(root))
         self.assertIn("build directory", result.message)
+
+
+class MakeDirectoryTests(unittest.TestCase):
+    def test_make_runs_in_its_c_or_directory_folder_from_where_the_command_runs(self) -> None:
+        run = replace(command("make"), directory="a")
+        self.assertEqual(_directory(run, {"--directory": "b"}), "a/b")
+        self.assertEqual(_directory(run, {"-C": "c", "--directory": "b"}), "a/c")
+        self.assertEqual(_directory(run, {}), "a")
+        self.assertEqual(_directory(command("make"), {}), ".")
+
+
+class PatternTests(unittest.TestCase):
+    """make's `%` patterns: the stem the first `%` matches, and `patsubst`'s replacement."""
+
+    def test_the_stem_the_first_percent_matches(self) -> None:
+        self.assertEqual(
+            (_stem("a.c", "%.c"), _stem(".c", "%.c"), _stem("axb%c", "a%b%c"), _stem("all", "all")), ("a", "", "x", "")
+        )
+        self.assertEqual((_stem("abc", "ab%bc"), _stem("a.h", "%.c"), _stem("all", "al")), (None, None, None))
+
+    def test_patsubst_puts_the_stem_in_the_first_percent_of_the_replacement(self) -> None:
+        self.assertEqual(_substituted("a.c", "%.c", "%.%o"), "a.%o")
+        self.assertEqual(_substituted("a.c", "a.c", "%.o"), "%.o")  # a pattern without % replaces the word whole
+        self.assertEqual(_substituted("b.h", "%.c", "%.o"), "b.h")
+
+    def test_an_explicit_rule_before_a_pattern_rule_whose_stem_is_not_empty(self) -> None:
+        explicit, pattern = Rule(), Rule()
+        makefile = Makefile(rules={"all": explicit, "%.o": pattern})
+        found = [_rule(makefile, target) for target in ("all", "a.o", ".o")]
+        ids = [None if each is None else (id(each[0]), each[1]) for each in found]
+        self.assertEqual(ids, [(id(explicit), ""), (id(pattern), "a"), None])
 
 
 if __name__ == "__main__":

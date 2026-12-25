@@ -4,11 +4,15 @@ import json
 import unittest
 
 from project_validator.checks.compiler_warnings import compiler_warnings
-from project_validator.core import Result, Status
+from project_validator.core import Options, Result, Status
 from project_validator.ecosystems import C_FAMILY
 from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.python import PYTHON
 from project_validator.ecosystems.rust import RUST
+from project_validator.facts import Facts, Origin
+from project_validator.facts.build import Applies, CompilerOption
+from project_validator.facts.flags import build_options
+from project_validator.tools.toolchains import Flag
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
@@ -18,10 +22,13 @@ from tests.support import (
     c_family_layouts_built_with,
     ci_running,
     github_job,
+    make_context,
     run_as,
     run_in_every_layout,
     run_in_layout,
+    temp_project,
 )
+from tests.test_uncompiled import _demo
 
 # cmake_template's layout: warnings on an INTERFACE target, set by a function, linked through an alias.
 CMAKE_TEMPLATE = {
@@ -41,6 +48,15 @@ CMAKE_TEMPLATE = {
     "src/sample_library.cpp": "int f() { return 0; }\n",
     "src/main.cpp": "int main() { return 0; }\n",
 }
+
+
+def _set(flag: Flag, *options: str) -> bool:
+    """Whether a build file listing `options` sets `flag` (an option may take it back)."""
+    facts = Facts(
+        CompilerOption(origin=Origin(path="CMakeLists.txt"), build_system="CMake", option=option, applies=Applies())
+        for option in options
+    )
+    return bool(list(build_options(flag, frozenset({"C++"}))(facts, None)))
 
 
 class CompilerWarningsTests(unittest.TestCase):
@@ -91,8 +107,13 @@ class CompilerWarningsTests(unittest.TestCase):
             ),
         }
         result = run_in_layout(self, "CMake C++", compiler_warnings, unlinked)
+        # The lines of the target built without them are absent; the rest keep theirs (#938).
         self.assertEqual(result.status, Status.FAIL)
-        self.assertIn("-Wall is found but reaches none of the C++ files here", result.details)
+        self.assertTrue(result.message.endswith(", but a target compiles 1 file without the setting"), result)
+        self.assertEqual(
+            result.details, ("src/main.cpp", "apply the setting to every target compiling them (docs/reading.md)")
+        )
+        self.assertEqual(result.places[0].result.histogram, (((), 0.5), (("absent",), 0.5)))
 
     def test_w_silences_every_warning_project_wide(self) -> None:
         options = f"add_compile_options({self.GCC_FLAGS})\n"
@@ -148,7 +169,7 @@ class CompilerWarningsTests(unittest.TestCase):
                 "missing compiler warning flags: /W4, /permissive- for msvc",
                 f"found {self.GCC_FLAGS} for gcc",
                 "enable /W4, /permissive- for msvc",
-                held="rest",
+                cause="core-only",
             ),
         )
 
@@ -206,7 +227,7 @@ class CompilerWarningsTests(unittest.TestCase):
                 "missing compiler warning flags: -Wall, -Wextra, -Wpedantic, -Wshadow, -Wconversion for clang",
                 f"found {self.GCC_FLAGS} for gcc",
                 "enable -Wall, -Wextra, -Wpedantic, -Wshadow, -Wconversion for clang",
-                held="rest",
+                cause="core-only",
             ),
         )
 
@@ -224,6 +245,22 @@ class CompilerWarningsTests(unittest.TestCase):
         layouts = c_family_layouts_built_with(compiler_warnings, "Meson")
         result = run_in_every_layout(self, compiler_warnings, {"meson.build": build}, layouts)
         self.assertEqual(result, Result.passed(f"strict compiler warning flags are enabled: {self.GCC_FLAGS}"))
+
+
+class JavaScriptLinterReachTests(unittest.TestCase):
+    def test_a_linter_counts_in_the_units_its_run_reaches(self) -> None:
+        """Its command and its run reach web/ only, so api/ has no linter (ground-truth rule, 2026-12-07)."""
+        package = json.dumps({"name": "p", "devDependencies": {"eslint": "9"}})
+        units = {"web/package.json": package, "web/a.js": "let a = 1;\n", "api/package.json": package, "api/b.js": ""}
+        files = {
+            **units,
+            "eslint.config.js": "export default [];\n",
+            **github_job("ubuntu-latest", "cd web && npx eslint ."),
+        }
+        with temp_project(files) as root:
+            result = compiler_warnings.run(make_context(root))
+        statuses = {place.unit: place.result.status for place in result.places}
+        self.assertEqual((statuses["web"], statuses["api"]), (Status.PASS, Status.FAIL))
 
 
 class PythonCompilerWarningsTests(unittest.TestCase):
@@ -248,7 +285,7 @@ class PythonCompilerWarningsTests(unittest.TestCase):
         """Unknown where a trigger set outside the repository runs it."""
         for provider in CI_FILES:
             with self.subTest(ci=provider):
-                expected = Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS
+                expected = Status.UNKNOWN if provider in OUTSIDE_TRIGGER else Status.PASS
                 self.assertEqual(self._run(ci_running(provider, "python -W error -m pytest")).status, expected)
 
     def test_fails_when_warnings_are_not_errors(self) -> None:
@@ -331,7 +368,7 @@ class RustCompilerWarningsTests(unittest.TestCase):
                 "missing Rust lint settings: clippy::pedantic",
                 "found cargo clippy -D warnings",
                 "enable clippy::pedantic",
-                held="rest",
+                cause="core-only",
             ),
         )
 
@@ -354,3 +391,56 @@ class MixedLanguageCompilerWarningsTests(unittest.TestCase):
         self.assertTrue(result.message.startswith("C++: strict compiler warning flags are enabled: -Wall"))
         missing = "; Python: no Python warning settings found; enable at least warnings as errors"
         self.assertTrue(result.message.endswith(missing))
+
+
+class UnreadSettingsTests(unittest.TestCase):
+    """Flags found, beside a CMake file not read that may undo them: unknown (docs/rules.md section 1, rule 3)."""
+
+    FLAGS = "strict compiler warning flags are enabled: -Wall -Wextra -Wpedantic -Wshadow -Wconversion"
+
+    def _files(self) -> dict[str, str]:
+        files = {path: text for path, text in _demo("ON").items() if path != "examples/orphan.cpp"}
+        return {
+            **files,
+            "CMakeLists.txt": files["CMakeLists.txt"] + "include(src/extra.cmake)\n",
+            "src/extra.cmake": "set(X (\n",
+        }
+
+    def test_a_pass_resting_on_a_setting_not_read_is_unknown_keeping_its_floor(self) -> None:
+        with temp_project(self._files()) as root:
+            result = compiler_warnings.run(make_context(root))
+        self.assertEqual(
+            (result.status, result.message, result.floor),
+            (
+                Status.UNKNOWN,
+                f"{self.FLAGS}, but whether its settings leave it in effect is unknown: a setting is not read",
+                1.0,
+            ),
+        )
+        self.assertIn("src/extra.cmake", str(result.details[0]))
+
+    def test_allowing_unknowns_judges_what_was_read(self) -> None:
+        with temp_project(self._files()) as root:
+            result = compiler_warnings.run(make_context(root, Options(allow_unknown=True)))
+        self.assertEqual((result.status, result.message), (Status.PASS, self.FLAGS))
+
+
+class TakenBackTests(unittest.TestCase):
+    def test_a_warning_flag_is_taken_back_by_warnings_off_and_a_w_flag_by_its_no_form(self) -> None:
+        pedantic, w4, shadow = Flag("-pedantic", "-pedantic"), Flag("/W4", "/W4"), Flag("-Wshadow", "-Wshadow")
+        for flag, options, expected in (
+            (pedantic, ("-pedantic",), True),
+            (pedantic, ("-pedantic", "-w"), False),
+            (w4, ("/W4", "/W0"), False),
+            (w4, ("/W4", "-W0"), False),
+            (w4, ("/W4", "-w"), False),
+            # MSVC's switches leave GCC and Clang's flags: only `-w` turns those off.
+            (pedantic, ("-pedantic", "/w"), True),
+            (Flag("-Wall", "-Wall"), ("-Wall", "/W0"), True),
+            (shadow, ("-Wshadow", "-W0"), True),
+            (w4, ("/W4", "-Wno-4"), True),
+            (shadow, ("-Wshadow", "-Wno-shadow"), False),
+            (Flag("-fcf-protection", "-fcf-protection"), ("-fcf-protection", "-w"), True),
+        ):
+            with self.subTest(options=options):
+                self.assertEqual(_set(flag, *options), expected)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from dataclasses import replace
 
 from project_validator.checks.code_formatting import code_formatting
 from project_validator.checks.committed_artifacts import committed_artifacts
@@ -21,8 +22,16 @@ from project_validator.checks.type_checking import type_checking
 from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
-from project_validator.ecosystems.javascript import JAVASCRIPT_ECOSYSTEM, JS_PACKAGE_MANAGER, NODE_MODULES
-from project_validator.facts import Command, Unknown
+from project_validator.ecosystems.javascript import (
+    JAVASCRIPT_ECOSYSTEM,
+    JS_PACKAGE_MANAGER,
+    NODE_MODULES,
+    WARNINGS_AS_ERRORS,
+    _instrumenter,
+    _typecheck_patterns,
+)
+from project_validator.facts import Command, Facts, Origin, Setting, Unknown
+from project_validator.facts.coverage import Granularity, reported
 from project_validator.facts.local import LOCAL
 from project_validator.facts.tools import ToolRun
 from tests.support import (
@@ -35,6 +44,7 @@ from tests.support import (
     run_in_layout,
     temp_project,
 )
+from tests.support import command as one_command
 
 UNGATED = ", but no threshold fails CI when it falls"
 # How the JavaScript tools gate branch coverage (upstream #741): the tool that measures here, else each of them.
@@ -176,10 +186,15 @@ class JavaScriptTests(unittest.TestCase):
             with self.subTest(tool=tool):
                 expected = (
                     Result.failed(
-                        f"branch coverage is measured with deno test{UNGATED}", _REPORT_HINT, _gate_hint(tool)
+                        f"branch coverage is measured with deno test{UNGATED}",
+                        _REPORT_HINT,
+                        _gate_hint(tool),
+                        cause="report-only",
                     )
                     if tool == "deno test"
-                    else Result.failed(f"branch coverage is reported with {tool}{UNGATED}", _gate_hint(tool))
+                    else Result.failed(
+                        f"branch coverage is reported with {tool}{UNGATED}", _gate_hint(tool), cause="report-only"
+                    )
                 )
                 self.assertEqual(self._run(coverage, files), expected)
 
@@ -216,7 +231,9 @@ class JavaScriptTests(unittest.TestCase):
         self.assertEqual(self._run(coverage, lines | ci("npx jest --coverage")).status, Status.WARN)
 
     def test_a_jest_threshold_of_zero_or_for_some_files_alone_gates_nothing(self) -> None:
-        ungated = Result.failed(f"branch coverage is reported with Jest{UNGATED}", _gate_hint("Jest"))
+        ungated = Result.failed(
+            f"branch coverage is reported with Jest{UNGATED}", _gate_hint("Jest"), cause="report-only"
+        )
         for_a_path = "module.exports = { coverageThreshold: { './src/': { branches: 90 } } };\n"
         self.assertEqual(self._run(coverage, {"jest.config.js": for_a_path} | ci("npx jest --coverage")), ungated)
         other = "module.exports = { coverageThreshold: {}, thresholds: { global: { branches: 90 } } };\n"
@@ -234,6 +251,7 @@ class JavaScriptTests(unittest.TestCase):
                         f"branch coverage is reported with Jest{UNGATED}",
                         _gate_hint("Jest"),
                         f"{why}: in place but not enforced",
+                        cause="cant-fail",
                     ),
                 )
 
@@ -248,12 +266,34 @@ class JavaScriptTests(unittest.TestCase):
         # Without `--branches`, `--check-coverage` fails on lines alone (nyc's default threshold): enforced lines.
         lines = self._run(coverage, ci("npx c8 --check-coverage node --test"))
         self.assertEqual(lines.status, Status.WARN, lines)
+        # A threshold that is no number is not known (#812).
+        unread = self._run(coverage, ci("npx c8 --check-coverage --branches $MIN node --test"))
+        self.assertEqual(unread.status, Status.UNKNOWN, unread)
+
+    def test_c8_s_claim_built_in_the_test_reads_its_thresholds(self) -> None:
+        """`_instrumenter` called in the test, so each of its mutants is in force (#812)."""
+        c8 = _instrumenter("c8")
+        both = (Granularity.LINE, Granularity.BRANCH)
+        cases = {
+            "c8 node --test": reported(*both),
+            "c8 --check-coverage node --test": reported(*both, gated=(Granularity.LINE,)),
+            "c8 --check-coverage --branches 80 --lines 0 node": reported(
+                *both, gated=(Granularity.BRANCH,), ungated="--lines=0"
+            ),
+            "c8 --check-coverage --branches $MIN node": reported(*both, unread="--branches=$MIN"),
+            "c8 --check-coverage --lines 0 node": reported(*both, ungated="--lines=0"),
+        }
+        for line, expected in cases.items():
+            with self.subTest(line=line):
+                self.assertEqual(c8(one_command(line), Facts()), expected)
+        self.assertIsNone(c8(one_command("nyc --check-coverage node"), Facts()))
 
     def test_a_package_manager_runs_the_binary_a_name_that_is_no_script_names(self) -> None:
         """`yarn c8 yarn test` runs the c8 binary when there is no c8 script, then the test script (upstream #188)."""
         files = {**_package(scripts={"test": "node --test"}), **ci("yarn c8 yarn test")}
         self.assertEqual(
-            self._run(coverage, files), Result.failed(f"branch coverage is reported with c8{UNGATED}", _gate_hint("c8"))
+            self._run(coverage, files),
+            Result.failed(f"branch coverage is reported with c8{UNGATED}", _gate_hint("c8"), cause="report-only"),
         )
         script = {**_package(scripts={"c8": "echo nothing"}), **ci("yarn c8")}
         self.assertEqual(self._run(coverage, script).status, Status.FAIL)
@@ -317,7 +357,9 @@ class JavaScriptTests(unittest.TestCase):
             with self.subTest(command=command):
                 result = self._run(compiler_warnings, ci(f"{command} || true"))
                 named = f"{linter} runs in CI but cannot fail it (|| true)"
-                self.assertEqual(result, Result.failed(f"{linter} cannot fail CI (|| true)", hint, named, advice))
+                self.assertEqual(
+                    result, Result.failed(f"{linter} cannot fail CI (|| true)", hint, named, advice, cause="cant-fail")
+                )
 
     def test_a_lint_warning_must_fail_ci(self) -> None:
         passing = ("eslint --max-warnings=0 .", "biome lint --error-on-warnings", "biome ci", "deno lint")
@@ -338,6 +380,17 @@ class JavaScriptTests(unittest.TestCase):
         fixed = {**_scripts(lint="standard --fix"), **ci("npm run lint")}
         self.assertEqual(self._run(code_formatting, fixed).status, Status.FAIL)
         self.assertEqual(self._run(compiler_warnings, ci("echo standard")).status, Status.FAIL)
+
+    def test_standard_fails_on_its_errors_but_not_its_transition_warnings(self) -> None:
+        """standard fails on every error, but a rule in its transition period only warns: the core, not the rest
+        (docs/rules.md section 2; #907)."""
+        result = self._run(warnings_as_errors, {**_scripts(lint="standard"), **ci("npm run lint")})
+        message = "only the core of warnings as errors: errors fail CI with standard, not every warning"
+        hint = WARNINGS_AS_ERRORS.words.hint
+        self.assertEqual(result, Result.warned(message, hint, cause="core-only"))
+        both = {**_scripts(lint="standard && eslint --max-warnings 0 ."), **ci("npm run lint")}
+        self.assertEqual(self._run(warnings_as_errors, both).status, Status.PASS)
+        self.assertEqual(self._run(warnings_as_errors, ci("echo standard")).status, Status.FAIL)
 
     def test_vite_plus_runs_oxfmt_and_oxlint(self) -> None:
         # Vite+'s `vp check`, `vp lint` and `vp fmt --check` (upstream #486).
@@ -449,7 +502,9 @@ class DependencyTests(unittest.TestCase):
     def test_declared_dependencies_must_be_locked_even_in_a_library(self) -> None:
         declared = _package(main="index.js", peerDependencies={"react": "^19"})
         expected = Result.warned(
-            "dependencies are declared in package.json (npm packages) but not locked", JS_PACKAGE_MANAGER.lock_hint
+            "dependencies are declared in package.json (npm packages) but not locked",
+            JS_PACKAGE_MANAGER.lock_hint,
+            cause="core-only",
         )
         self.assertEqual(self._npm(dependency_management, declared), expected)
         locked = self._npm(dependency_management, {**declared, "pnpm-lock.yaml": "lockfileVersion: '9.0'\n"})
@@ -467,7 +522,7 @@ class DependencyTests(unittest.TestCase):
         self.assertEqual(self._npm(dependency_management, {}), Result.passed("no dependencies are declared"))
         # Whether a package.json that does not parse declares any is unknown.
         broken = {"package.json": '{"main": "index.js", "dependencies": {', "index.js": ""}
-        self.assertEqual(self._npm(dependency_management, broken).status, Status.ERROR)
+        self.assertEqual(self._npm(dependency_management, broken).status, Status.UNKNOWN)
 
     def test_the_package_license_must_match_the_license_file(self) -> None:
         mit = "Permission is hereby granted, free of charge, to any person obtaining a copy\n"
@@ -779,3 +834,24 @@ class ScriptExpansionTests(unittest.TestCase):
             facts = make_context(root).facts
         self.assertEqual(facts.of(Unknown), ())
         self.assertEqual([command.argv for command in facts.of(Command) if command.via], [("vitest", "run")])
+
+
+class TypecheckPatternsTests(unittest.TestCase):
+    """The test files vitest type checks: its configuration's `typecheck.include`, from the configuration's folder,
+    else the default from where it runs (#858)."""
+
+    def test_the_include_of_the_configuration_it_reads_or_the_default(self) -> None:
+        def include(path: str, *globs: str) -> Setting:
+            return Setting(origin=Origin(path=path), tool="vitest typecheck", key="include", value=globs)
+
+        facts = Facts([include("web/vitest.config.ts", "src/{a,b}.test-d.ts"), include("other/vitest.config.ts", "x")])
+        run = one_command("vitest --typecheck")
+        found = _typecheck_patterns(run, facts, "web/vitest.config.ts")
+        self.assertEqual(found, ["web/src/a.test-d.ts", "web/src/b.test-d.ts"])
+        self.assertEqual(_typecheck_patterns(run, facts, "web/none.config.ts")[0], "web/**/*.test-d.ts")
+        self.assertEqual(_typecheck_patterns(run, facts, None)[0], "**/*.test-d.ts")
+        self.assertEqual(_typecheck_patterns(replace(run, directory="app"), facts, None)[0], "app/**/*.test-d.ts")
+        unset = Facts(
+            [Setting(origin=Origin(path="vitest.config.ts"), tool="vitest typecheck", key="include", value="x")]
+        )
+        self.assertEqual(_typecheck_patterns(run, unset, "vitest.config.ts")[0], "**/*.test-d.ts")

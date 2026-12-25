@@ -306,16 +306,16 @@ class ShellTests(unittest.TestCase):
         helpers = _run(tests_run, SHELL, {**URCHIN_TESTS, **github_job(CI, "shellcheck nvm.sh")})
         self.assertIn("no tests found", helpers.message)
 
-    def test_zsh_themes_are_shell_scripts_and_zunit_files_are_tests(self) -> None:
+    def test_zsh_themes_are_zsh_scripts_and_zunit_files_are_tests(self) -> None:
         """`*.zsh-theme` are zsh scripts and `*.zunit` are tests: tests-run fails because CI does not run them, not "no
-        tests found" (ohmyzsh)."""
+        tests found" (ohmyzsh). zsh is a language of its own (#881)."""
         for files in ({"themes/robbyrussell.zsh-theme": "PROMPT='%n'\n"}, ZUNIT_TEST):
             with self.subTest(files=files):
                 languages, unrecognised = _recognised(files)
-                self.assertEqual((languages, unrecognised), (frozenset({"Shell"}), frozenset()))
+                self.assertEqual((languages, unrecognised), (frozenset({"Zsh"}), frozenset()))
         result = _run(tests_run, SHELL, {**ZUNIT_TEST, **github_job(CI, "shellcheck src/shop.sh")})
         self.assertEqual(result.status, Status.FAIL)
-        self.assertNotIn("no tests found", result.message)
+        self.assertIn("Zsh: zunit tests (*.zunit): 1 file, but no CI configuration runs zunit", result.message)
 
     def test_bash_versions_are_no_toolchain_axis(self) -> None:
         """A matrix of bash versions each running the bats tests (`docker run bash:${{ matrix.bash-version }} bats
@@ -378,9 +378,9 @@ class SqlTests(unittest.TestCase):
                 result = run_check(static_analysis, {**PGXS_EXTENSION, **github_job(CI, f"make {target}")})
                 self.assertEqual(result.status, Status.FAIL, result)
         undefined = run_check(static_analysis, {**C_MAKEFILE, **github_job(CI, "make installcheck")})
-        self.assertEqual(undefined.status, Status.ERROR, undefined)
+        self.assertEqual(undefined.status, Status.UNKNOWN, undefined)
         not_pgxs = run_check(static_analysis, {**PGXS_EXTENSION, **github_job(CI, "make lint")})
-        self.assertEqual(not_pgxs.status, Status.ERROR, not_pgxs)
+        self.assertEqual(not_pgxs.status, Status.UNKNOWN, not_pgxs)
 
     def test_scan_build_with_status_bugs_is_a_static_analyzer_run(self) -> None:
         """`scan-build --status-bugs make` runs the Clang Static Analyzer over the build and fails the job on any

@@ -56,8 +56,11 @@ class FileSoundnessTests(unittest.TestCase):
         hooks = (
             "repos:\n  - repo: local\n    hooks:\n      - id: png\n        entry: pngcheck\n        language: system\n"
         )
-        result = _run({"docs/logo.png": "", ".pre-commit-config.yaml": hooks}, "make")
+        result = _run({"docs/logo.png": "", ".pre-commit-config.yaml": hooks}, "pre-commit run --all-files")
         self.assertEqual(result, Result.passed("CI checks the binary files with pngcheck"))
+        # Where CI does not run it, it runs only on developers' machines (#809).
+        result = _run({"docs/logo.png": "", ".pre-commit-config.yaml": hooks}, "pytest")
+        self.assertEqual(result.status, Status.FAIL)
 
     def test_a_run_that_cannot_fail_ci_is_named_not_counted(self) -> None:
         result = _run({"docs/logo.png": ""}, "clamscan -r . || true")
@@ -67,6 +70,6 @@ class FileSoundnessTests(unittest.TestCase):
     def test_an_unread_command_makes_it_unknown_unless_allowed(self) -> None:
         files = {"docs/logo.png": "", **github_job("ubuntu-latest", "make check"), "Makefile": "check:\n\t$(CHECK) .\n"}
         with temp_project(files) as root:
-            self.assertEqual(file_soundness.run(make_context(root)).status, Status.ERROR)
+            self.assertEqual(file_soundness.run(make_context(root)).status, Status.UNKNOWN)
             allowed = file_soundness.run(make_context(root, Options(allow_unknown=True)))
         self.assertEqual(allowed.message, "no tool checks the image files (docs/logo.png)")

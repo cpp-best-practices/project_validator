@@ -20,6 +20,9 @@ restored by `actions/cache` is a kept corpus; without one, WARN.
 
 cargo-llvm-cov, cargo-tarpaulin or grcov with `--branch`. Bonus: MC/DC (`cargo llvm-cov --mcdc`, or
 `-Zcoverage-options=mcdc` in RUSTFLAGS).
+Thresholds: cargo-llvm-cov's `--fail-under-lines` and `--fail-under-regions`; cargo-tarpaulin's `--fail-under`, or
+`fail-under` in the configuration it reads (`--config`, else `tarpaulin.toml` or `.tarpaulin.toml` in the
+project's root: beside `--manifest-path`, the `--root`, or where it runs; none with `--ignore-config`), on line coverage.
 
 ## `platform-matrix`
 
@@ -32,7 +35,9 @@ The debug and release profiles.
 
 ## `sanitizers`
 
-Miri (`cargo +nightly miri test`) or a nightly sanitizer (`RUSTFLAGS=-Zsanitizer=address`).
+Miri (`cargo +nightly miri test`) or a nightly sanitizer (`RUSTFLAGS=-Zsanitizer=address`). Build-time code is
+skipped, named: build scripts (`build.rs`, or `package.build`), `proc-macro = true` crates, and the in-repo crates only
+those use (or used only as build-dependencies).
 
 ThreadSanitizer is nightly only, so it is a "You could also use" note, unscored: shown when `Cargo.toml` depends on
 rayon, tokio, async-std or crossbeam, or the product code has `unsafe`, and no CI command uses `-Zsanitizer=thread`
@@ -43,10 +48,10 @@ rayon, tokio, async-std or crossbeam, or the product code has `unsafe`, and no C
 `cargo clippy` with `-D warnings` and `clippy::pedantic`. A later flag undoing an earlier one (`-D warnings -A
 warnings`) counts as not enforced. `-D warnings` in `RUSTDOCFLAGS` does not count. A package's `[lints]` (inherited
 `[workspace.lints]` too) and its crate roots' `#![deny(...)]` count for that package; `.cargo/config.toml` for every
-package below it (docs/rules.md section 4). The same holds for `warnings-as-errors`.
+package below it (docs/reading.md, "Where a build applies a setting"). The same holds for `warnings-as-errors`.
 
 Each `unsafe` block, fn, impl, trait and extern block in product code is a suppression of the compiler's checks
-([#661](https://github.com/cpp-best-practices/project_validator/issues/661)): without a reason it fails the check,
+([#661](https://github.com/found-empty/emptyproof/issues/661)): without a reason it fails the check,
 naming file and line. The reason is a `// SAFETY:` comment on its line, the lines above it or above the statement
 holding it (a multi-line `let`, a method chain; as clippy reads it; attributes between are fine) or inside the block;
 for a fn or trait also a doc comment's `# Safety` section. A clippy run before merge with

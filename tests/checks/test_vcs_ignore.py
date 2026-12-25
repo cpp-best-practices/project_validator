@@ -75,12 +75,14 @@ class VcsIgnoreTests(unittest.TestCase):
 
     def test_every_ignore_file_must_ignore_the_outputs(self) -> None:
         files = {".gitignore": "build/\n", ".hgignore": "\\.o$\n", ".bzrignore": "*.o\n"}
-        expected = Result.warned(".hgignore, .bzrignore do not ignore the build directory", BUILD_HINT)
+        expected = Result.warned(
+            ".hgignore, .bzrignore do not ignore the build directory", BUILD_HINT, cause="core-only"
+        )
         self.assertEqual(run_in_every_layout(self, vcs_ignore, files), expected)
 
     def test_one_ignore_files_entries_do_not_count_for_another(self) -> None:
         files = {".gitignore": "*.o\n", ".hgignore": "build\n", "docs/.hgignore": "build\n"}
-        expected = Result.warned(".gitignore does not ignore the build directory", BUILD_HINT)
+        expected = Result.warned(".gitignore does not ignore the build directory", BUILD_HINT, cause="core-only")
         self.assertEqual(run_in_every_layout(self, vcs_ignore, files), expected)
 
     def test_reports_what_each_ignore_file_ignores(self) -> None:
@@ -130,7 +132,7 @@ class GitignoreTests(unittest.TestCase):
         self.assertEqual(result, Result.passed(".gitignore ignores /build/"))
 
     def test_warns_when_the_build_directory_is_not_ignored(self) -> None:
-        expected = Result.warned(".gitignore does not ignore the build directory", BUILD_HINT)
+        expected = Result.warned(".gitignore does not ignore the build directory", BUILD_HINT, cause="core-only")
         self.assertEqual(self._run("*.o\n.vscode/\n"), expected)
 
     def test_comments_and_negations_do_not_count(self) -> None:
@@ -216,7 +218,9 @@ class FossilIgnoreGlobTests(unittest.TestCase):
         self.assertEqual(result, Result.passed(".fossil-settings/ignore-glob ignores build/*"))
 
     def test_warns_when_the_build_directory_is_not_ignored(self) -> None:
-        expected = Result.warned(".fossil-settings/ignore-glob does not ignore the build directory", BUILD_HINT)
+        expected = Result.warned(
+            ".fossil-settings/ignore-glob does not ignore the build directory", BUILD_HINT, cause="core-only"
+        )
         self.assertEqual(self._run("*.o, src/build/*\n"), expected)
 
 
@@ -231,7 +235,9 @@ class PythonVcsIgnoreTests(unittest.TestCase):
 
     def test_warns_when_bytecode_is_not_ignored(self) -> None:
         expected = Result.warned(
-            ".gitignore does not ignore Python bytecode", "consider ignoring __pycache__/ and *.py[cod]"
+            ".gitignore does not ignore Python bytecode",
+            "consider ignoring __pycache__/ and *.py[cod]",
+            cause="core-only",
         )
         self.assertEqual(self._run("build/\n.venv/\n"), expected)
 
@@ -249,7 +255,9 @@ class RustVcsIgnoreTests(unittest.TestCase):
                 self.assertEqual(self._run(f"{entry}\n"), Result.passed(f".gitignore ignores {entry}"))
 
     def test_warns_when_the_target_directory_is_not_ignored(self) -> None:
-        expected = Result.warned(".gitignore does not ignore the target directory", "consider ignoring /target")
+        expected = Result.warned(
+            ".gitignore does not ignore the target directory", "consider ignoring /target", cause="core-only"
+        )
         self.assertEqual(self._run("build/\ntargets.txt\n"), expected)
 
     def test_well_configured_rust_project_passes(self) -> None:
@@ -262,8 +270,10 @@ class MixedLanguageVcsIgnoreTests(unittest.TestCase):
         expected = Result.warned(
             "C++: .gitignore ignores build/; Python: .gitignore does not ignore Python bytecode",
             "Python: consider ignoring __pycache__/ and *.py[cod]",
+            cause="core-only",
         )
         self.assertEqual(result, expected)
+        self.assertEqual(result.histogram, (((), 0.5), (("core-only",), 0.5)))  # C++'s lines fill whole (#930)
 
     def test_passes_when_every_language_is_ignored(self) -> None:
         result = run_as(self, vcs_ignore, {".gitignore": "build/\n__pycache__/\n"}, CXX, PYTHON)
@@ -277,7 +287,7 @@ class JudgeIgnoredTests(unittest.TestCase):
         )
         answer = IgnoreAnswer(language="Lang", answer=Answer.NO, outputs=outputs)
         expected = Result.warned(
-            ".gitignore does not ignore a/; .gitignore does not ignore b/", "ignore a/", "ignore b/"
+            ".gitignore does not ignore a/; .gitignore does not ignore b/", "ignore a/", "ignore b/", cause="core-only"
         )
         self.assertEqual(judge_ignored(answer, allow_unknown=False), expected)
 

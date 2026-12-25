@@ -137,6 +137,19 @@
       "group": "You could also use",
       "subject": "commit message lint",
       "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+    },
+    {
+      "data": {
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
+      },
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -220,7 +233,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "Java",
+            "tracked": 15,
             "unit": "."
           }
         ]
@@ -340,7 +355,10 @@
               "gated": [
                 "JaCoCo"
               ],
-              "gates": {},
+              "gates": {
+                "JaCoCo": "jacoco:check or jacocoTestCoverageVerification with a BRANCH limit",
+                "Kover": "koverVerify with a BRANCH bound"
+              },
               "known": [
                 "jacoco:report or jacocoTestReport",
                 "koverXmlReport"
@@ -359,7 +377,10 @@
               "gated": [
                 "JaCoCo"
               ],
-              "gates": {},
+              "gates": {
+                "JaCoCo": "jacoco:check or jacocoTestCoverageVerification with a limit",
+                "Kover": "koverVerify with a bound"
+              },
               "known": [
                 "jacoco:report or jacocoTestReport",
                 "koverXmlReport"
@@ -1227,9 +1248,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1317,7 +1336,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "XML: 1 XML file parses, and CI reads it with mvn; YAML: 6 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "XML: 1 XML file parses, and CI reads it with mvn; YAML: 6 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1455,11 +1474,6 @@
     "static-analysis": {
       "details": [],
       "message": "SpotBugs (pom.xml) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

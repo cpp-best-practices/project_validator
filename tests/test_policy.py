@@ -22,12 +22,11 @@ from project_validator.facts.suppressions import BLANKET, FILE, GLOBAL, KEY, STY
 from project_validator.facts.tools import known_tools
 from project_validator.plugins import discover
 from project_validator.score import (
-    COSMETIC,
     EXTRA,
     EXTRA_CREDIT,
     FAMILIES,
-    FINDINGS,
     FLOOR,
+    PENALTY,
     POLICY_DIGEST,
     PRIORITY,
     SCORE_VERSION,
@@ -35,12 +34,10 @@ from project_validator.score import (
     priority_of,
     weight_of,
 )
-from project_validator.strength import BELOW, COVERED, DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, WEIGHTS
+from project_validator.strength import BELOW, COVERED, DENSITY, MOST_DENSITY, WEIGHTS
 from project_validator.test_idioms import listed
 from project_validator.tools import licenses, scanners
 from tests.support import temp_project
-
-_DOCS = Path(__file__).resolve().parents[1] / "docs" / "score.md"
 
 
 class LoadingTests(unittest.TestCase):
@@ -103,7 +100,7 @@ class StrengthTableTests(unittest.TestCase):
                 self.assertLessEqual(WEIGHTS[kind, FILE, False], WEIGHTS[kind, GLOBAL, False])
 
     def test_the_numbers_are_the_documented_ones(self) -> None:
-        self.assertEqual((COVERED, DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, BELOW), (0.5, 0.02, 0.005, 0.5, 0.8))
+        self.assertEqual((COVERED, DENSITY, MOST_DENSITY, BELOW), (0.5, 0.005, 0.5, 0.8))
         self.assertEqual(WEIGHTS[BLANKET, GLOBAL, False], 1.0)
         self.assertEqual((WEIGHTS[KEY, GLOBAL, False], WEIGHTS[KEY, FILE, True]), (0.25, 0.02))
 
@@ -162,8 +159,16 @@ class ScoreTableTests(unittest.TestCase):
         self.assertEqual(sorted(set(listed) - checks), [])
         self.assertEqual(len(listed), len(set(listed)))
         self.assertEqual(sorted(set(listed) - set(PRIORITY)), [])
-        unscored = sorted((COSMETIC | FINDINGS | EXTRA_CREDIT) - checks)
-        self.assertEqual(unscored, [])
+        self.assertEqual(sorted(EXTRA_CREDIT - checks), [])
+
+    def test_every_check_says_how_it_is_scored(self) -> None:
+        """`full` earns points; `penalty`, a defect the validator finds itself, only takes them away (#933)."""
+        scored = policy_tables.load("score")["scored"]
+        self.assertEqual(sorted(scored), sorted(check.name for check in discover().checks))
+        self.assertEqual(set(scored.values()), {"full", "penalty"})
+        self.assertEqual(
+            PENALTY, {"data-wellformed", "repository-hygiene", "committed-artifacts", "large-files", "ci-current"}
+        )
 
     def test_a_group_weighs_its_checks_and_every_other_check_the_default(self) -> None:
         """To rescale a group of gates, change its one weight; to move a gate, move its name (upstream #492)."""
@@ -182,15 +187,6 @@ class ScoreTableTests(unittest.TestCase):
     def test_the_numbers_are_the_documented_ones(self) -> None:
         self.assertEqual((EXTRA, FLOOR, SMALLEST_STEP), ((0.25, 0.10), 0.1, 0.05))
         self.assertEqual((weight_of("core"), weight_of("auxiliary"), weight_of("project")), (1.0, 0.5, 1.0))
-
-    def test_the_docs_list_each_priority_s_checks(self) -> None:
-        documented = re.findall(r"^\| [a-z ]+ \| ([\d.]+) \| (.*) \|$", _DOCS.read_text(encoding="utf-8"), re.M)
-        found = {float(weight): set(re.findall(r"`([a-z-]+)`", checks)) for weight, checks in documented}
-        found = {weight: checks for weight, checks in found.items() if checks}  # every other check weighs 1
-        expected: dict[float, set[str]] = {}
-        for check, weight in PRIORITY.items():
-            expected.setdefault(weight, set()).add(check)
-        self.assertEqual(found, expected)
 
 
 class HintsTableTests(unittest.TestCase):
@@ -261,15 +257,19 @@ class SecurityContactsTableTests(unittest.TestCase):
 
 class CommandLinesTableTests(unittest.TestCase):
     def test_each_table_says_how_a_command_line_is_read(self) -> None:
-        """How command lines name what they check (upstream #471): subcommand programs (a set) and path options; how
-        an action's input is known to be a command line (its first word); commands bounded by a Go module; program
-        lookups; programs whose words are no paths; interpreters' build scripts; reports of what was measured."""
+        """How command lines are read (upstream #471): the tables, and the word lists' shapes."""
         table = policy_tables.load("command_lines")
         self.assertEqual(
             sorted(table),
             [
+                "all_warnings_off",
+                "cargo_install_options_with_a_value",
                 "command_starts",
+                "filters",
+                "global_valued_options",
                 "go_module_bounded",
+                "meson_setup_options_with_a_value",
+                "outside_variables",
                 "path_options",
                 "pathless_programs",
                 "program_lookups",
@@ -284,12 +284,34 @@ class CommandLinesTableTests(unittest.TestCase):
                 self.assertTrue(all(words and all(isinstance(word, str) for word in words) for words in table[name]))
         starts = table["command_starts"]
         self.assertTrue(starts and all(isinstance(start, str) and start.strip() == start for start in starts))
-        programs = table["programs_with_subcommands"]
-        self.assertEqual(programs, sorted({program.lower() for program in programs}))
-        for entry in table["path_options"]:
+
+    def test_each_path_option_entry_names_a_program_and_its_options(self) -> None:
+        for entry in policy_tables.load("command_lines")["path_options"]:
             with self.subTest(program=entry["program"]):
                 self.assertEqual(sorted(entry), ["options", "program"])
                 self.assertTrue(all(option.startswith("-") for option in entry["options"]))
+
+    def test_program_lists_are_sorted_and_variables_are_names(self) -> None:
+        """Programs with subcommands (upstream #759); variables of folders outside the checkout."""
+        table = policy_tables.load("command_lines")
+        self.assertTrue(all(name.isupper() and name.isidentifier() for name in table["outside_variables"]))
+        self.assertTrue(all(option.startswith("-") for option in table["meson_setup_options_with_a_value"]))
+        programs = table["programs_with_subcommands"]
+        self.assertEqual(programs, sorted({program.lower() for program in programs}))
+        # Options before a subcommand (#829): of programs with one, each an option.
+        valued = table["global_valued_options"]
+        self.assertLessEqual(set(valued), set(programs))
+        self.assertTrue(all(option.startswith("-") for options in valued.values() for option in options))
+
+    def test_each_filter_entry_counts_its_options_values(self) -> None:
+        """A filter program's options, each with how many words it takes (upstream #759)."""
+        for name, spec in policy_tables.load("command_lines")["filters"].items():
+            with self.subTest(program=name):
+                self.assertEqual(set(spec), {"values", "subcommands", "filter_files", "rest_not_paths"})
+                values = spec["values"]
+                self.assertTrue(all(option.startswith("-") and count in (1, 2) for option, count in values.items()))
+                self.assertLessEqual(set(spec["filter_files"]), set(values))
+                self.assertTrue(all(option.startswith("-") for option in spec["rest_not_paths"]))
 
 
 class InertCommandsTableTests(unittest.TestCase):
@@ -365,11 +387,46 @@ class CodeqlLanguagesTableTests(unittest.TestCase):
         self.assertEqual(names["actions"], [])
 
 
+class CiTriggersTableTests(unittest.TestCase):
+    def test_merged_branches_and_events_that_check_no_change(self) -> None:
+        """#864: the default and release branches (a pattern), and GitHub events and activity that change no code."""
+        table = policy_tables.load("ci_triggers")
+        self.assertEqual(sorted(table), ["codeless_activity", "conversation_events", "merged_branch"])
+        merged = re.compile(table["merged_branch"])
+        self.assertTrue(all(map(merged.match, ("main", "release/1.2", "v2", "maint-3"))))
+        self.assertFalse(any(map(merged.match, ("feature/x", "fix-1"))))
+        for key in ("codeless_activity", "conversation_events"):
+            with self.subTest(key=key):
+                self.assertEqual(len(table[key]), len(set(table[key])))
+
+
+class RolesTableTests(unittest.TestCase):
+    def test_each_name_is_lower_case_and_tells_a_known_role(self) -> None:
+        """policy/roles.toml (#861): names compared in lower case; each role one `facts.roles` knows."""
+        from project_validator.facts.roles import ROLE_NAMES
+
+        table = policy_tables.load("roles")
+        self.assertEqual(sorted(table), ["directories", "fixtures", "source_roots", "top_level", "words"])
+        for group in ("directories", "top_level", "words"):
+            for found, names in table[group].items():
+                with self.subTest(group=group, role=found):
+                    self.assertIn(found, ROLE_NAMES)
+                    self.assertEqual(names, [name.lower() for name in names])
+        named = [name for names in table["directories"].values() for name in names]
+        self.assertEqual(len(named), len(set(named)))
+
+
+class PgxsTableTests(unittest.TestCase):
+    def test_pgxs_names_the_targets_it_defines(self) -> None:
+        self.assertIn("installcheck", policy_tables.load("make")["pgxs"]["targets"])
+
+
 class RetiredCiTableTests(unittest.TestCase):
     def test_each_provider_names_what_it_no_longer_runs_and_why(self) -> None:
         """Retired CI features (upstream #488): sets of lower-case values, each with the finding's reason."""
         table = policy_tables.load("retired_ci")
-        self.assertEqual(sorted(table), ["shut_down", "travis"])
+        self.assertEqual(sorted(table), ["fresh_hours", "shut_down", "stale_after_days", "travis"])
+        self.assertGreater(table["stale_after_days"] * 24, table["fresh_hours"])
         travis = table["travis"]
         self.assertEqual(sorted(travis), ["dist", "dist_why", "os", "os_why", "unproven"])
         for key in ("dist", "os"):

@@ -7,14 +7,13 @@ is ignored cannot fail CI: it is advisory (see `Command.advisory`).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
-from project_validator import policy_tables
-from project_validator.facts.shell import ShellCommand
-from project_validator.facts.shell_syntax import Pipeline, Simple, parse
+from project_validator.facts.failing import ends_in_failure
+from project_validator.facts.shell import ShellCommand, set_words
+from project_validator.facts.shell_syntax import parse
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -33,7 +32,6 @@ ERREXIT = Shell(errexit=True)
 STRICT = Shell(errexit=True, pipefail=True)
 
 _SHELLS = frozenset({"sh", "bash", "dash", "ksh", "zsh"})
-_OPTIONS = {"e": "errexit"}
 
 
 def shell_of(command_line: str) -> Shell | None:
@@ -47,17 +45,9 @@ def shell_of(command_line: str) -> Shell | None:
 def set_options(shell: Shell, words: Sequence[str]) -> Shell:
     """`shell` after `set`-style options `words` (`-eu`, `+e`, `-euo pipefail`); long options are skipped and a
     non-option ends them."""
-    rest = iter(words)
-    for word in rest:
-        if word == "--" or len(word) < 2 or word[0] not in "-+":
-            break
-        if word.startswith("--"):
-            continue
-        on = word[0] == "-"
-        for letter in word[1:]:
-            name = next(rest, "") if letter == "o" else _OPTIONS.get(letter, "")
-            if name in ("errexit", "pipefail"):
-                shell = replace(shell, **{name: on})
+    for on, name in set_words(words)[0]:
+        if name in ("errexit", "pipefail"):
+            shell = replace(shell, **{name: on})
     return shell
 
 
@@ -112,6 +102,7 @@ _CONDITIONS = {
 }
 # How the reason starts for a command run late: after merge, or only on the pull requests someone labels.
 AFTER_MERGE = "it runs only after merge"
+BY_HAND = "it runs only by hand"
 ON_LABEL = "it runs only when a pull request is labelled"
 _BEFORE_AND = "before && in the middle of the script"
 # Reasons that mean the script tests the command's status (`if grep …; then exit 1; fi`, `! grep …`,
@@ -133,64 +124,48 @@ _BACKGROUND = "run in the background"
 
 def _waited(recorded: Sequence[str], waits: Sequence[tuple[ShellCommand, str]]) -> bool:
     """Whether a `wait` names one of the `recorded` variables (`wait "$pid"`) and its status is read: it can fail the
-    script, is a condition (`if ! wait "$pid"`), is followed by `||`, or `$?` is read after it."""
+    script (with `|| exit 1`, not `|| true`, #822; or `$?` read after it) or is a condition (`if ! wait "$pid"`)."""
     names = {f"${name}" for name in recorded} | {f"${{{name}}}" for name in recorded}
     return any(
         any(
             argument in names or argument.startswith(tuple(f"${{{name}[" for name in recorded))
             for argument in wait.argv[1:]
         )
-        and (not reason or wait.condition or wait.operator == "||" or wait.checked)
+        and (not reason or wait.condition)
         for wait, reason in waits
     )
+
+
+def _tested(command: ShellCommand) -> str:
+    """Why a condition's status fails nothing: none, when its failure takes a branch that only fails (#808)."""
+    return "" if command.fails_branch else _CONDITIONS[command.condition]
 
 
 def _reason(commands: Sequence[ShellCommand], index: int, shell: Shell, last: int, *, background: bool = True) -> str:
     command = commands[index]
     pipeline, listed = _end(commands, index, _PIPES), _end(commands, index, _JOINS)
     if command.condition:
-        return _CONDITIONS[command.condition]
+        return _tested(command)
     if background and commands[listed].operator == "&":
         return _BACKGROUND
     if command.operator in _PIPES and not shell.pipefail and not commands[pipeline].checked:
         return f"piped into {commands[index + 1].argv[0]} without pipefail"
     if fallback := commands[pipeline].fallback:
         return f"|| {fallback}"
-    if listed == last or commands[listed].checked or commands[pipeline].operator == "||":
+    # A branch's last command ends the script when its compound commands do (upstream #775); not when more follows.
+    # `last` is -1 (more script follows) or an index; at 0, `listed` is `last` itself (nested commands come not here).
+    ended = listed == last or (last >= 0 and commands[listed].ends)  # pragma: no mutate
+    if ended or commands[listed].checked or commands[pipeline].operator == "||":
         return ""
     if not shell.errexit:
         return "followed by other commands without set -e"
     return _BEFORE_AND if commands[pipeline].operator == "&&" else ""
 
 
-_TABLE = policy_tables.load("inert_commands")
-_PRINTS = frozenset((name,) for name in _TABLE["programs_that_do_nothing"])
-_ONLY_FAIL = frozenset((name,) for name in _TABLE["programs_that_only_fail"])
-_NOT_ZERO = re.compile(r"[1-9]\d*")
-
-
-def _alone(pipeline: Pipeline) -> tuple[str, ...] | None:
-    """The words of a pipeline's one plain command; None if it is negated, piped or compound."""
-    if pipeline.negated or len(pipeline.commands) != 1 or not isinstance(pipeline.commands[0], Simple):
-        return None
-    return tuple(word.value for word in pipeline.commands[0].words)
-
-
-def _fails(words: tuple[str, ...]) -> bool:
-    """Whether a command only fails: `false`, or `exit` with a status that is not 0."""
-    return words in _ONLY_FAIL or (words[:1] == ("exit",) and len(words) == 2 and bool(_NOT_ZERO.fullmatch(words[1])))
-
-
 def only_fails(script: str) -> bool:
     """Whether `script` can only end in failure: commands that only print (`echo …`), then `exit 1` or `false`
     (upstream #783)."""
-    tree = parse(script)
-    run = [_alone(pipeline) for item in tree.items for pipeline in item.list.pipelines]
-    # After `||` the last command does not run: a print before it succeeds.
-    if tree.errors or not run or None in run or "||" in tree.items[-1].list.operators:
-        return False
-    *before, last = (words for words in run if words is not None)
-    return all(words[:1] in _PRINTS for words in before) and _fails(last)
+    return ends_in_failure(parse(script))
 
 
 __all__ = [

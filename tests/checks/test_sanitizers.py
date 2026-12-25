@@ -5,27 +5,33 @@ runs Miri or builds with -Zsanitizer; Go runs the race detector."""
 from __future__ import annotations
 
 import json
+import re
 import unittest
 from typing import ClassVar
 
-from project_validator.c_family.sanitizers import TSAN_HINT, threaded
+from project_validator.c_family.sanitizers import ASAN, TSAN_HINT, _configured, _settings, threaded
 from project_validator.checks.sanitizers import sanitizers
-from project_validator.core import Result, Status
+from project_validator.core import Options, Result, Status
 from project_validator.ecosystems import C_FAMILY
-from project_validator.ecosystems.go import GO
+from project_validator.ecosystems.go import GO, cgo
 from project_validator.ecosystems.rust import RUST
-from project_validator.facts import Facts, Origin
+from project_validator.facts import Facts, Origin, Setting
 from project_validator.facts.build import BuildUse
+from project_validator.facts.practices import Evidence
 from project_validator.facts.structure import Unit
+from project_validator.facts.tools import reports_only
+from project_validator.runner import run_check
 from tests.support import (
     BARE_PROJECT,
     WELL_CONFIGURED,
     WELL_CONFIGURED_GO,
     WELL_CONFIGURED_RUST,
+    build_setting,
     c_family_layouts_built_with,
     github_job,
     layout_project,
     make_context,
+    project_facts,
     run_as,
     run_in_layout,
     temp_project,
@@ -40,13 +46,48 @@ NONE = Result.failed("no sanitizers found; enable AddressSanitizer, UndefinedBeh
 PROJECT = "project(p LANGUAGES CXX)\n"
 
 
-def _cmake(test: unittest.TestCase, build: str, ci: dict[str, str] | None = None) -> Result:
-    return run_in_layout(test, "CMake C++", sanitizers, {"CMakeLists.txt": PROJECT + build, **(ci or {})})
+def _cmake(
+    test: unittest.TestCase, build: str, ci: dict[str, str] | None = None, options: Options | None = None
+) -> Result:
+    return run_in_layout(test, "CMake C++", sanitizers, {"CMakeLists.txt": PROJECT + build, **(ci or {})}, options)
 
 
 class SanitizersTests(unittest.TestCase):
     def test_declares_the_languages_it_judges(self) -> None:
         self.assertEqual(sanitizers.languages, C_FAMILY | {"Rust", "Go", "Swift"})
+
+
+class SanitizerSettingsTests(unittest.TestCase):
+    """`_configured` and `_settings` run when their module loads, before any test: called here, for ASan."""
+
+    def test_the_command_line_settings_that_turn_it_on(self) -> None:
+        configured = re.compile("|".join(_configured(ASAN)))
+        words = {
+            "-DENABLE_SANITIZER_ADDRESS=ON": True,
+            "-Dmyproject_ENABLE_SANITIZER_ADDRESS:BOOL=TRUE": True,
+            "-Db_sanitize=undefined,address": True,
+            "-DENABLE_SANITIZER_ADDRESS=OFF": False,
+            "-DENABLE_SANITIZER_THREAD=ON": False,
+            "-Db_sanitize=undefined": False,
+        }
+        self.assertEqual({word: bool(configured.search(word)) for word in words}, words)
+
+    def test_the_build_settings_that_turn_it_on(self) -> None:
+        option = frozenset({"SANITIZE"})
+        facts = Facts(
+            [
+                build_setting("ENABLE_SANITIZER_ADDRESS", "ON", requires=option),
+                build_setting("myproject_ENABLE_SANITIZER_ADDRESS", "OFF", path="off/CMakeLists.txt"),
+                build_setting("ENABLE_SANITIZER_THREAD", "ON", path="thread/CMakeLists.txt"),
+                build_setting("ENABLE_SANITIZER_ADDRESS", "ON", build_system="Meson", path="m/meson.build"),
+                build_setting("b_sanitize", "undefined,address", build_system="Meson", path="meson.build"),
+                build_setting("b_sanitize", "undefined", build_system="Meson", path="ub/meson.build"),
+                build_setting("b_sanitize", "address", path="cmake/CMakeLists.txt"),
+                build_setting("other", "address", build_system="Meson", path="other/meson.build"),
+            ]
+        )
+        [found] = _settings(ASAN)
+        self.assertEqual(list(found(facts, None)), [Evidence("CMakeLists.txt", option), Evidence("meson.build")])
 
 
 class CAndCxxSanitizersTests(unittest.TestCase):
@@ -91,7 +132,7 @@ class CAndCxxSanitizersTests(unittest.TestCase):
         partly = _cmake(self, build, github_job("ubuntu-latest", "cmake -B b -DENABLE_ASAN=ON"))
         missing = "UndefinedBehaviorSanitizer"
         expected = Result.warned(
-            f"missing sanitizers: {missing}", "found AddressSanitizer", f"enable {missing}", ubsan, held="rest"
+            f"missing sanitizers: {missing}", "found AddressSanitizer", f"enable {missing}", ubsan, cause="core-only"
         )
         self.assertEqual(partly, expected)
         both = github_job("ubuntu-latest", "cmake -B b -DENABLE_ASAN=ON -DSKIP_UBSAN=OFF")
@@ -114,7 +155,7 @@ class CAndCxxSanitizersTests(unittest.TestCase):
                 "missing sanitizers: UndefinedBehaviorSanitizer",
                 "found AddressSanitizer",
                 "enable UndefinedBehaviorSanitizer",
-                held="rest",
+                cause="core-only",
             ),
         )
         self.assertEqual(
@@ -123,7 +164,7 @@ class CAndCxxSanitizersTests(unittest.TestCase):
                 "missing sanitizers: UndefinedBehaviorSanitizer",
                 "found AddressSanitizer",
                 "enable UndefinedBehaviorSanitizer",
-                held="rest",
+                cause="core-only",
             ),
         )
         self.assertEqual(
@@ -132,7 +173,7 @@ class CAndCxxSanitizersTests(unittest.TestCase):
                 "missing sanitizers: AddressSanitizer",
                 "found UndefinedBehaviorSanitizer, ThreadSanitizer",
                 "enable AddressSanitizer",
-                held="rest",
+                cause="core-only",
             ),
         )
 
@@ -171,7 +212,7 @@ class CAndCxxSanitizersTests(unittest.TestCase):
                 "missing sanitizers: UndefinedBehaviorSanitizer",
                 "found AddressSanitizer",
                 "enable UndefinedBehaviorSanitizer",
-                held="rest",
+                cause="core-only",
             ),
         )
         self.assertEqual(meson("").status, Status.FAIL)
@@ -181,14 +222,14 @@ TSAN_ALONE = Result.warned(
     "missing sanitizers: AddressSanitizer, UndefinedBehaviorSanitizer",
     "found ThreadSanitizer",
     "enable AddressSanitizer, UndefinedBehaviorSanitizer",
-    held="rest",
+    cause="core-only",
 )
 NO_TSAN = Result.warned(
     "missing sanitizers: ThreadSanitizer",
     "found AddressSanitizer, UndefinedBehaviorSanitizer",
     "enable ThreadSanitizer",
     TSAN_HINT,
-    held="rest",
+    cause="core-only",
 )
 ALL_THREE = Result.passed("sanitizers are enabled: AddressSanitizer, UndefinedBehaviorSanitizer, ThreadSanitizer")
 ASAN_UBSAN = "add_compile_options(-fsanitize=address,undefined)\n"
@@ -308,7 +349,9 @@ class ThreadSanitizerTests(unittest.TestCase):
         ci = {".github/workflows/tsan.yml": json.dumps(workflow)}
         ubsan = "add_compile_options(-fsanitize=undefined)\n"
         self.assertEqual(_cmake(self, ubsan, ci).status, Status.WARN)
-        self.assertEqual(_cmake(self, ubsan + "find_package(Threads)\n", ci).status, Status.ERROR)
+        self.assertEqual(_cmake(self, ubsan + "find_package(Threads)\n", ci).status, Status.UNKNOWN)
+        allowed = _cmake(self, ubsan + "find_package(Threads)\n", ci, Options(allow_unknown=True))
+        self.assertEqual(allowed.status, Status.WARN)
 
     def test_a_bazelrc_config_turning_tsan_on_counts(self) -> None:
         files = {
@@ -330,7 +373,7 @@ class MemorySanitizerTests(unittest.TestCase):
             "missing sanitizers: AddressSanitizer, UndefinedBehaviorSanitizer",
             "found MemorySanitizer",
             "enable AddressSanitizer, UndefinedBehaviorSanitizer",
-            held="rest",
+            cause="core-only",
         )
         for build, ci in (
             ("add_compile_options(-fsanitize=memory)\n", None),
@@ -349,7 +392,7 @@ class MemorySanitizerTests(unittest.TestCase):
                 "missing sanitizers: AddressSanitizer",
                 "found UndefinedBehaviorSanitizer, MemorySanitizer",
                 "enable AddressSanitizer",
-                held="rest",
+                cause="core-only",
             ),
         )
 
@@ -365,8 +408,11 @@ class ValgrindTests(unittest.TestCase):
         for line in (
             "valgrind --error-exitcode=1 ./build/tests",
             "ctest --test-dir build -T memcheck",
-            "meson test -C b --wrapper valgrind",
-            "valgrind --tool=memcheck ./t",
+            "ctest --test-dir build -T MemCheck",
+            "ctest --test-action=memcheck",
+            "meson test -C b --wrapper 'valgrind --error-exitcode=1'",
+            "valgrind --tool=memcheck --error-exitcode 1 ./t",
+            "meson test -C b --wrap 'valgrind --error-exitcode=1'",
         ):
             with self.subTest(line=line):
                 self.assertEqual(
@@ -375,9 +421,26 @@ class ValgrindTests(unittest.TestCase):
                         "missing sanitizers: UndefinedBehaviorSanitizer",
                         "found valgrind memcheck",
                         "enable UndefinedBehaviorSanitizer",
-                        held="rest",
+                        cause="core-only",
                     ),
                 )
+
+    def test_valgrind_without_an_error_exit_code_cannot_fail_ci(self) -> None:
+        """valgrind exits with the program's own status unless `--error-exitcode` is given: it only reports (#820)."""
+        for line in (
+            "valgrind ./build/tests",
+            "valgrind --tool=memcheck ./t",
+            "meson test -C b --wrapper valgrind",
+            "valgrind --tool=helgrind --error-exitcode=1 ./t",  # another tool: no memory check
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(_cmake(self, "", github_job("ubuntu-latest", line)).status, Status.FAIL)
+
+    def test_why_valgrind_only_reports(self) -> None:
+        why = "valgrind exits with the program's own status, not on memory errors, without --error-exitcode"
+        self.assertEqual(reports_only(("valgrind", "./t")), why)
+        self.assertEqual(reports_only(("valgrind", "--error-exitcode=x=1", "./t")), "")
+        self.assertEqual(reports_only(("make", "test")), "")
 
     def test_ctest_s_dashboard_names_for_the_memory_check_count_as_its_action_does(self) -> None:
         """seasocks runs `ctest -D ExperimentalMemCheck` (upstream #732): `<Model>MemCheck`, its alias `<Model>Purify`,
@@ -401,6 +464,10 @@ class ValgrindTests(unittest.TestCase):
             "-D Experimental",
             "-DMEMCHECK=ExperimentalMemCheck",
             "-D NightlyMemCheckX",
+            # A test name or label `memcheck` selects tests; only `-T` runs the memory check (#836).
+            "-R memcheck",
+            "-L memcheck",
+            "--tests-regex memcheck",
         ):
             with self.subTest(words=words):
                 self.assertEqual(_cmake(self, "", github_job("ubuntu-latest", f"ctest {words}")), NONE)
@@ -413,11 +480,20 @@ class ValgrindTests(unittest.TestCase):
         )
         ci = github_job("ubuntu-latest", "cmake -B b -DENABLE_VALGRIND=ON")
         self.assertEqual(_cmake(self, build, ci).details[0], "found valgrind memcheck")
-        other = "find_program(CLANG_TIDY clang-tidy)\n"
-        self.assertEqual(_cmake(self, other, ci).status, Status.FAIL)
+        unset = _cmake(self, build, github_job("ubuntu-latest", "cmake -B b"))
+        said = (
+            "AddressSanitizer is set in CMakeLists.txt only with -DENABLE_VALGRIND=ON, which no CI build is configured "
+            "with"
+        )
+        self.assertEqual((unset.status, unset.details[1]), (Status.FAIL, said))
+        for other in ("find_program(CLANG_TIDY clang-tidy)\n", "find_program(VALGRIND valgrind)\n"):
+            with self.subTest(other=other):
+                self.assertEqual(_cmake(self, other, ci).status, Status.FAIL)
 
     def test_valgrind_and_ubsan_pass(self) -> None:
-        ci = github_job("ubuntu-latest", 'cmake -B b -DCMAKE_CXX_FLAGS="-fsanitize=undefined"', "valgrind ./b/t")
+        ci = github_job(
+            "ubuntu-latest", 'cmake -B b -DCMAKE_CXX_FLAGS="-fsanitize=undefined"', "valgrind --error-exitcode=1 ./b/t"
+        )
         self.assertEqual(_cmake(self, "", ci).status, Status.PASS)
 
     def test_other_valgrind_tools_check_nothing(self) -> None:
@@ -439,15 +515,39 @@ class FuzzedTests(unittest.TestCase):
         ci = {".github/workflows/fuzz.yml": json.dumps(workflow), **self._TARGET}
         return _cmake(self, build, ci)
 
+    def test_sanitizers_only_in_fuzzing_beside_a_job_not_read_is_unknown(self) -> None:
+        """The job may run the tests under them (docs/rules.md section 1, rule 2)."""
+        steps = [{"uses": self._RUN, "with": {"sanitizer": found}} for found in ("address", "undefined")]
+        jobs = {
+            "fuzz": {"runs-on": "ubuntu-latest", "steps": steps},
+            "other": {"runs-on": "ubuntu-latest", "steps": [{"run": "${{ inputs.tests }}"}]},
+        }
+        ci = {".github/workflows/fuzz.yml": json.dumps({"on": "pull_request", "jobs": jobs}), **self._TARGET}
+        result = _cmake(self, "", ci)
+        self.assertEqual(result.status, Status.UNKNOWN)
+        self.assertTrue(result.message.startswith("whether sanitizers run beyond the ClusterFuzzLite fuzz targets"))
+        self.assertEqual(_cmake(self, "", ci, Options(allow_unknown=True)).status, Status.WARN)
+
     def test_both_sanitizers_only_in_fuzzing_warn(self) -> None:
         self.assertEqual(
             self._fuzzed("address", "undefined"),
             Result.warned(
                 "sanitizers run only in the ClusterFuzzLite fuzz targets: only what they reach is checked",
                 "run the tests under -fsanitize=address,undefined too",
-                held="weaker",
+                cause="fuzz-only-sanitizer",
             ),
         )
+
+    def test_each_runner_of_the_fuzz_targets_is_named(self) -> None:
+        cifuzz = "google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master"
+        steps = [
+            {"uses": self._RUN, "with": {"sanitizer": "address"}},
+            {"uses": cifuzz, "with": {"sanitizer": "undefined"}},
+        ]
+        workflow = {"on": "pull_request", "jobs": {"fuzz": {"runs-on": "ubuntu-latest", "steps": steps}}}
+        result = _cmake(self, "", {".github/workflows/fuzz.yml": json.dumps(workflow), **self._TARGET})
+        runners = "ClusterFuzzLite fuzz targets and CIFuzz fuzz targets"
+        self.assertEqual(result.message, f"sanitizers run only in the {runners}: only what they reach is checked")
 
     def test_fuzz_targets_reach_only_their_own_language(self) -> None:
         workflow = {
@@ -495,6 +595,15 @@ class RustSanitizersTests(unittest.TestCase):
         )
 
 
+_CGO_FILE = 'package a\n\nimport "C"\n'
+_GO_UNITS = {
+    "a/go.mod": "module example.com/a\n\ngo 1.22\n",
+    "a/a.go": _CGO_FILE,
+    "b/go.mod": "module example.com/b\n\ngo 1.22\n",
+    "b/b.go": "package b\n",
+}
+
+
 class GoSanitizersTests(unittest.TestCase):
     def _run(self, files: dict[str, str]) -> Result:
         return run_as(self, sanitizers, files, GO)
@@ -505,10 +614,51 @@ class GoSanitizersTests(unittest.TestCase):
             with self.subTest(line=line):
                 result = self._run(github_job("ubuntu-latest", line))
                 self.assertEqual(result, Result.passed("sanitizers run in CI: go test -race"))
-        result = self._run(github_job("ubuntu-latest", "go test -asan ./..."))
-        self.assertEqual(result, Result.passed("sanitizers run in CI: go test -asan"))
         result = self._run(github_job("ubuntu-latest", "go test ./..."))
         self.assertEqual(
             result,
-            Result.failed("no sanitizer runs in CI; run go test -race", "run go test -race (the race detector) in CI"),
+            Result.failed(
+                "no sanitizer runs in CI; run go test -race",
+                "run go test -race (the race detector) in CI, and go test -asan where there is cgo code",
+            ),
         )
+
+    def test_another_sanitizer_alone_warns_for_the_race_detector(self) -> None:
+        """docs/rules.md section 2: any one is the core, -race the rest."""
+        for line in ("go test -asan ./...", "go test -msan ./..."):
+            with self.subTest(line=line):
+                result = self._run(github_job("ubuntu-latest", line))
+                self.assertEqual(result.status, Status.WARN)
+                self.assertEqual(result.message, "missing sanitizers: go test -race")
+
+    def test_cgo_code_asks_for_asan_too(self) -> None:
+        for source in ('import "C"\n', 'import (\n\t"fmt"\n\t"C" // the C library\n)\n'):
+            cgo_code = {"cgo.go": f"package m\n\n// int one() {{ return 1; }}\n{source}"}
+            with self.subTest(source=source):
+                result = self._run({**cgo_code, **github_job("ubuntu-latest", "go test -race ./...")})
+                self.assertEqual((result.status, result.message), (Status.WARN, "missing sanitizers: go test -asan"))
+                # -race and -asan cannot be one run.
+                both = github_job("ubuntu-latest", "go test -race ./...", "go test -asan ./...")
+                self.assertEqual(self._run({**cgo_code, **both}).status, Status.PASS)
+        # A string holding "C", or a comment naming it, is no cgo import.
+        text = {"s.go": 'package m\n\nvar s = []string{\n\t"C",\n}\n// import "C" is cgo\n'}
+        self.assertEqual(self._run({**text, **github_job("ubuntu-latest", "go test -race ./...")}).status, Status.PASS)
+
+    def test_only_a_unit_with_its_own_cgo_code_is_asked(self) -> None:
+        steps = github_job("ubuntu-latest", "cd a && go test -race ./...", "cd b && go test -race ./...")
+        with temp_project({**_GO_UNITS, **steps}) as root:
+            result = run_check(sanitizers, make_context(root))
+        self.assertEqual(
+            (result.status, result.message),
+            (Status.WARN, "a: missing sanitizers: go test -asan; b: sanitizers run in CI: go test -race"),
+        )
+        # Each file with cgo code is read, and asked anywhere when no unit is.
+        facts = project_facts({**_GO_UNITS, "a/b.go": _CGO_FILE})
+        found = [(s.origin.path, s.key, s.value) for s in facts.where(Setting, tool="cgo")]
+        self.assertEqual(found, [("a/a.go", "import C", True), ("a/b.go", "import C", True)])
+        self.assertEqual((cgo(facts, None), cgo(facts, ("Go", "a")), cgo(facts, ("Go", "b"))), (True, True, False))
+        module = _GO_UNITS["b/go.mod"]
+        self.assertFalse(cgo(project_facts({"go.mod": module, "b.go": "package b\n"}), None))
+        # Not vendored, third-party, test data or example code.
+        others = {f"{folder}/c.go": _CGO_FILE for folder in ("vendor/x", "third_party/y", "testdata", "examples/e")}
+        self.assertFalse(cgo(project_facts({**others, "go.mod": module, "a.go": "package b\n"}), None))

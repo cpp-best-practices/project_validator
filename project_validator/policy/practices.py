@@ -94,7 +94,7 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     missing = _described(answer.compiled, _missing, ", ".join)
     found = f"found {_described(answer.compiled, _found, joined)}"
     return Result.warned(
-        f"missing {words.kind}: {missing}", found, *answer.notes, f"enable {missing}", *_why(answer), held="rest"
+        f"missing {words.kind}: {missing}", found, *answer.notes, f"enable {missing}", *_why(answer), cause="core-only"
     )
 
 
@@ -123,11 +123,13 @@ def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         return Result.failed(failed, hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
     found = f"found {_described(answer.compiled, _shown, joined)}"
-    return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer), held="rest")
+    return Result.warned(
+        f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer), cause="core-only"
+    )
 
 
 def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
-    """Pass when any configuration meets the setting (advising the preferred one); else fail, or warn if `warns`."""
+    """Pass when any configuration meets the setting (advising the preferred one); else fail."""
     words = answer.practice.words
     found = ", ".join(answer.shown())
     if answer.skipped is not None:
@@ -140,11 +142,14 @@ def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(words.question or "whether warnings are treated as errors", answer.unknowns, hint)
     missed = Result.failed  # the ladder: nothing in effect fails
+    if answer.core_found:  # the core, not the rest (docs/rules.md section 2; #907)
+        message = f"only the core of {words.kind}: errors fail CI with {both(answer.core_found)}, not every warning"
+        return Result.warned(message, hint, cause="core-only")
     if answer.parts_found:
         found, missing = both(answer.parts_found), both(answer.parts_missing)
         verb = "is" if len(answer.parts_found) == 1 else "are"
         message = f"warnings are only partly treated as errors: {found} {verb} set, not {missing}"
-        return Result.warned(message, hint, held="rest")
+        return Result.warned(message, hint, cause="core-only")
     failed = words.failed or f"warnings are not treated as errors in {words.searched}"
     return missed(failed, *_unreached(answer), hint, *_switched_off(answer))
 

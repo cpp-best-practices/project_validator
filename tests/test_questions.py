@@ -15,12 +15,26 @@ from project_validator.core import Result, Status
 from project_validator.ecosystems import isolated_registry, register
 from project_validator.facts import Command, Facts, Origin, Unknown, tools
 from project_validator.facts.coverage import COVERAGE, Granularity, Rung, coverage_tool, measured, reported, rung_of
+from project_validator.facts.jobs import Job, Toolchain
 from project_validator.facts.structure import Unit
+from project_validator.facts.testing import TestedThrough
 from project_validator.facts.tools import InertRun, Run, Tool, ToolRun
 from project_validator.policy.coverage import judge_coverage, required_coverage
-from project_validator.questions import FORMATS, LANGUAGES, Answer, answer_dict, known_questions, units_of, unknowns_for
+from project_validator.questions import (
+    FORMATS,
+    LANGUAGES,
+    Answer,
+    answer_dict,
+    known_questions,
+    units_of,
+    unknowns_for,
+    unread_commands,
+)
 from project_validator.questions.answers import answers
 from project_validator.questions.coverage import coverage_answer
+from project_validator.questions.platforms import platform_answer
+from project_validator.questions.testing import _bound
+from project_validator.questions.tooling import ToolAnswer
 from tests.support import FORMAT_ECOSYSTEM, calls, github_job, make_context, temp_project
 
 ORIGIN = Origin(path="ci.yml", at=("jobs", "test"))
@@ -43,6 +57,39 @@ class UnknownsForTests(unittest.TestCase):
         self.assertEqual(unknowns_for((), facts), ("c: not split (ci.yml:jobs.test)",))
         self.assertEqual(len(unknowns_for((), facts, reads=("CMake",))), 2)
         self.assertEqual(len(unknowns_for((), facts, reads=("Meson",))), 1)
+
+    def test_a_command_not_read_of_one_language_hides_none_of_another_s(self) -> None:
+        """CodeQL's autobuild for C hides no Python command, nor where CI runs Python (platform-matrix)."""
+        c_only = Facts((Unknown(origin=ORIGIN, subject="c", reason="not read", languages=frozenset({"C"})),))
+        settings = Unknown(origin=ORIGIN, subject="s", reason="not read", hides="settings", tools=("CMake",))
+        self.assertEqual(unread_commands(Facts((settings,))), ())
+        said = ("c: not read (ci.yml:jobs.test)",)
+        self.assertEqual(
+            (unread_commands(c_only, language="Python"), unread_commands(c_only, language="C")), ((), said)
+        )
+        python, c = platform_answer("Python", c_only), platform_answer("C", c_only)
+        self.assertEqual((python.unknowns if python else None, c.unknowns if c else None), ((), said))
+
+    def test_where_ci_runs_a_language_is_by_its_ecosystem_or_toolchain(self) -> None:
+        """A job without the language's ecosystem still runs it with its toolchain; one that sets up none is said."""
+        python = frozenset({"Python"})
+        jobs = (
+            Job(origin=ORIGIN, job="a", name="a", os="linux", compilers=frozenset(), ecosystems=python),
+            Job(
+                origin=ORIGIN,
+                job="b",
+                name="b",
+                os="macos",
+                compilers=frozenset(),
+                toolchains=frozenset({Toolchain(language="Python", version="3.13")}),
+            ),
+            Job(origin=ORIGIN, job="c", name="c", os="linux", compilers=frozenset()),
+        )
+        answer = platform_answer("Python", Facts(jobs))
+        self.assertEqual(
+            ([job.partition(":")[0] for job in answer.jobs], answer.unversioned) if answer else None,
+            (["a", "b"], ("linux",)),
+        )
 
 
 def _never(_: Command, __: Facts) -> Run | None:
@@ -142,6 +189,23 @@ class CoverageAnswerTests(unittest.TestCase):
         unknowns = ["the jobs: a matrix computed by an expression (ci.yml:jobs.test)"]
         self.assertEqual((list(answer.unknowns), answer.as_dict()["unknowns"]), (unknowns, unknowns))
 
+    def test_unread_settings_of_each_gating_tool_are_what_may_undo_it(self) -> None:
+        """docs/rules.md section 1, rule 3: a setting not read may undo a threshold."""
+        tools = (_tool("gate", {"Lang"}, LINE), _tool("second", {"Lang"}, LINE))
+        gate, other = _run("gate", reported(LINE, gated=(LINE,))), _run("second", reported(LINE, gated=(LINE,)))
+        unread = Unknown(origin=ORIGIN, subject="gate's file", reason="r", hides="settings", tools=("gate",))
+        self.assertEqual(coverage_answer("Lang", Facts((gate,)), tools).unread_settings(), ())
+        said = ("gate's file: r (ci.yml:jobs.test)",)
+        self.assertEqual(coverage_answer("Lang", Facts((unread, gate)), tools).unread_settings(), said)
+        # Another gating tool whose settings are all read keeps the threshold.
+        self.assertEqual(coverage_answer("Lang", Facts((unread, gate, other)), tools).unread_settings(), ())
+        # A run that gates nothing is no threshold to undo.
+        reporting = _run("gate", reported(LINE))
+        self.assertEqual(coverage_answer("Lang", Facts((unread, reporting)), tools).unread_settings(), ())
+        # An unread command is no setting.
+        command = replace(unread, hides="commands")
+        self.assertEqual(coverage_answer("Lang", Facts((command, gate)), tools).unread_settings(), ())
+
     def test_a_threshold_only_after_merge_is_advised_and_a_run_without_one_is_a_run(self) -> None:
         """A run after merge that gates nothing would not count before merge either (upstream #739)."""
         late = "it runs only after merge (on: push)"
@@ -232,8 +296,16 @@ class CoveragePolicyTests(unittest.TestCase):
 
     def test_the_message_says_the_rung_reached_and_suggests_the_next(self) -> None:
         cases = (
-            (measured(BRANCH), Result.failed(f"branch coverage is measured with cov{UNGATED}", REPORT_HINT, GATE_HINT)),
-            (reported(BRANCH), Result.failed(f"branch coverage is reported with cov{UNGATED}", GATE_HINT)),
+            (
+                measured(BRANCH),
+                Result.failed(
+                    f"branch coverage is measured with cov{UNGATED}", REPORT_HINT, GATE_HINT, cause="report-only"
+                ),
+            ),
+            (
+                reported(BRANCH),
+                Result.failed(f"branch coverage is reported with cov{UNGATED}", GATE_HINT, cause="report-only"),
+            ),
             (
                 reported(BRANCH, gated=(BRANCH,)),
                 Result.passed("branch coverage is gated with cov", "consider adding path coverage (e.g. paths --path)"),
@@ -247,6 +319,21 @@ class CoveragePolicyTests(unittest.TestCase):
         self.assertEqual(
             judge_coverage(coverage_answer("Lang", mixed, TOOLS), allow_unknown=False).message,
             "branch coverage is gated with gate",
+        )
+
+    def test_the_path_coverage_bonus_names_each_tool_measuring_it(self) -> None:
+        both = Facts(
+            (
+                _run("cov", reported(BRANCH, gated=(BRANCH,))),
+                _run("paths", measured(PATH)),
+                _run("more", measured(PATH)),
+            )
+        )
+        self.assertEqual(
+            judge_coverage(coverage_answer("Lang", both, (*TOOLS, _tool("more", {"Lang"}, PATH))), allow_unknown=False),
+            Result.passed(
+                "branch coverage is gated with cov; path coverage bonus: measured with paths, more (not reported)"
+            ),
         )
 
     def test_the_threshold_hint_names_how_the_tools_of_the_language_gate(self) -> None:
@@ -268,6 +355,7 @@ class CoveragePolicyTests(unittest.TestCase):
                 expected = Result.failed(
                     f"branch coverage is reported with {', '.join(ran)}{UNGATED}",
                     f"fail CI when branch coverage falls below a threshold ({ways}a Codecov status target)",
+                    cause="report-only",
                 )
                 self.assertEqual(judge_coverage(coverage_answer("Lang", facts, tools), allow_unknown=False), expected)
         lines = (_tool("cov", {"Lang"}, LINE, gates={LINE: "cov --min-lines"}),)
@@ -275,7 +363,9 @@ class CoveragePolicyTests(unittest.TestCase):
             coverage_answer("Lang", Facts((_run("cov", reported(LINE)),)), lines), allow_unknown=False
         )
         hint = "fail CI when line coverage falls below a threshold (cov --min-lines, a Codecov status target)"
-        self.assertEqual(judged, Result.failed(f"line coverage is reported with cov{UNGATED}", hint))
+        self.assertEqual(
+            judged, Result.failed(f"line coverage is reported with cov{UNGATED}", hint, cause="report-only")
+        )
 
     def test_an_answer_holds_the_ways_to_gate_each_granularity(self) -> None:
         tools = (
@@ -409,3 +499,18 @@ class UnitTests(unittest.TestCase):
         )
         answers = {unit: coverage_answer("Lang", facts, TOOLS, unit)[BRANCH].answer for unit in ("a", "b")}
         self.assertEqual(answers, {"a": Answer.YES, "b": Answer.NO})
+
+
+class BoundModuleTests(unittest.TestCase):
+    def test_the_native_modules_of_the_answer_s_language_its_unit_builds(self) -> None:
+        def module(path: str, language: str) -> TestedThrough:
+            return TestedThrough(origin=Origin(path=path), language=language, host="Python", module="m")
+
+        mine, other_unit, other_language = (
+            module("lib/src/m.rs", "Rust"),
+            module("app/m.rs", "Rust"),
+            module("lib/m.c", "C"),
+        )
+        facts = Facts([mine, other_unit, other_language])
+        answer = ToolAnswer(aspect="tests", language="Rust", unit="lib", level="runs", answer=Answer.YES)
+        self.assertEqual(_bound(answer, facts, ("lib", "app")), [mine])

@@ -9,17 +9,20 @@ are data. Each command keeps what decides whether its failure fails the script (
 
 from __future__ import annotations
 
+import functools
 import re
 import shlex
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 
+from project_validator.facts.failing import ends_in_failure, fails
 from project_validator.facts.shell_syntax import (
     CMD,
     POSIX,
     POWERSHELL,
     Assignment,
     Case,
+    Clause,
     Compounded,
     Dialect,
     For,
@@ -29,6 +32,7 @@ from project_validator.facts.shell_syntax import (
     Item,
     Loop,
     Pipeline,
+    Redirection,
     Script,
     ShellSyntaxError,
     Simple,
@@ -36,6 +40,7 @@ from project_validator.facts.shell_syntax import (
     Test,
     Word,
     parse,
+    words_in,
 )
 from project_validator.parsing import Span
 
@@ -55,10 +60,16 @@ class ShellCommand:
     fallback: str = ""
     # Whether the command after it reads its exit status (`$?`, `PIPESTATUS`).
     checked: bool = False
+    # As an `if`/`elif` condition: whether its failure takes a branch that can only fail the script (`if ! git diff
+    # --exit-code; then echo …; exit 1; fi`, #808).
+    fails_branch: bool = False
     # Whether it runs in a command substitution, whose status the enclosing command decides.
     nested: bool = False
     # The commands piped into it, first to last; a compound command is `()`.
     piped: tuple[tuple[str, ...], ...] = ()
+    # Whether nothing in the script runs after it when it runs: the script's last command, or the last of a branch
+    # (`if`, `case`) of compound commands that end the script (upstream #775); not part of equality.
+    ends: bool = field(default=False, compare=False)
     # Where it is in the script; not part of equality.
     span: Span | None = field(default=None, compare=False)
     # The simple tests that must hold for it to run (see `Guard`); not part of equality.
@@ -66,6 +77,8 @@ class ShellCommand:
     # Run in the background (`&`): the variables its `$!` is recorded in before the next background command, and the
     # loop variables that go over them (`pids="$pids $!"`, `for pid in $pids`); see `exit_status.masked`.
     recorded: tuple[str, ...] = field(default=(), compare=False)
+    # The files its redirections write, as written (`make > build.log`); not part of equality.
+    writes: tuple[str, ...] = field(default=(), compare=False)
 
 
 # A simple test an `if`/`elif` branch runs under: the test's words (`-n`, `$X`, without `[`/`]` or `test`), whether
@@ -82,7 +95,7 @@ def guard_of(condition: Script) -> Guard | None:
     if len(pipeline.commands) != 1:
         return None
     command = pipeline.commands[0]
-    span = command.span if isinstance(command, Simple) else command.command.span
+    span = command.span
     if isinstance(command, Simple):
         words = tuple(word.value for word in command.words)
         if words[:1] == ("[",) and words[-1:] == ("]",):
@@ -96,6 +109,22 @@ def guard_of(condition: Script) -> Guard | None:
     else:
         return None
     return words, not pipeline.negated, span
+
+
+def _lone(condition: Script) -> object:
+    """The first command of a condition's one pipeline (negated or not), or None. It is the condition's lone plain
+    command when it is also the last command read (`_Level.mark_failing`): not piped, nor compound."""
+    if len(condition.items) != 1 or len((chain := condition.items[0].list).pipelines) != 1:
+        return None
+    return chain.pipelines[0].commands[0]
+
+
+def _failure_branch(command: If, clause: Clause) -> Script | None:
+    """The branch a clause's condition failing takes: its body when negated (`if ! cmd`), else the `else` of the last
+    clause; None for an `elif` that follows (its own condition decides)."""
+    if clause.condition.items[0].list.pipelines[0].negated:
+        return clause.body
+    return command.otherwise if clause is command.clauses[-1] else None
 
 
 def _unless(guards: list[Guard | None]) -> tuple[Guard, ...]:
@@ -138,16 +167,38 @@ def quoted(word: str) -> str:
 READS_STATUS = re.compile(r"\$\?|\$\{\?\}|PIPESTATUS")
 # The longest fallback named whole; a longer one is named by its program.
 _FALLBACK_SHOWN = 24
-# PowerShell has no compound commands in the tree: its keywords and braces are plain words, handled here.
-_KEYWORDS = frozenset({"then", "do", "else", "elif", "if", "while", "until", "!", "{", "}"})
-_CLOSING = frozenset({"fi", "done", "esac"})
-_CONDITIONS = frozenset({"if", "elif", "while", "until"})
-_BODIES = frozenset({"then", "do"})
+# PowerShell has no compound commands in the tree: its keywords and braces are plain words, handled here (#828).
+# Its keywords before a block, in any case: those whose test is a condition, those whose header runs nothing (a
+# loop's, a handler's, a definition's, a named block's), and the rest. A switch's labels run nothing either.
+_POWERSHELL_CONDITIONS = frozenset({"if", "elseif", "while", "until"})
+_POWERSHELL_HEADERS = frozenset(
+    {"foreach", "for", "catch", "trap", "function", "filter", "switch", "param", "begin", "process", "end", "class"}
+)
+_POWERSHELL_KEYWORDS = _POWERSHELL_CONDITIONS | _POWERSHELL_HEADERS | {"else", "do", "try", "finally"}
 
 
-def _fails(argv: tuple[str, ...]) -> bool:
-    """Whether a command fails whatever came before: `false`, or an `exit`/`return` other than `exit 0`."""
-    return argv[:1] == ("false",) or (argv[:1] in (("exit",), ("return",)) and argv[1:2] != ("0",))
+# Programs that only fail (`false`, policy/inert_commands.toml), and an exit status that is not 0.
+# `set`'s one-letter options that are named ones (`-e` is `-o errexit`).
+_SET_LETTERS = {"e": "errexit", "u": "nounset", "x": "xtrace"}
+
+
+def set_words(words: Sequence[str]) -> tuple[list[tuple[bool, str]], bool]:
+    """The options `set` words turn on or off (`-euo pipefail`: errexit, nounset, pipefail on; `+e` off), and whether
+    they replace the arguments: `--`, or a word after the options (#856). An `o` anywhere in a cluster takes the next
+    word."""
+    options: list[tuple[bool, str]] = []
+    rest = iter(words)
+    for word in rest:
+        if word == "--":
+            return options, True
+        if len(word) < 2 or word[0] not in "-+":
+            # A lone `-` or `+` ends the options; arguments follow it, if any.
+            return options, word not in ("-", "+") or next(rest, None) is not None
+        if word.startswith("--"):
+            continue
+        for letter in word[1:]:
+            options.append((word[0] == "-", next(rest, "") if letter == "o" else _SET_LETTERS.get(letter, letter)))
+    return options, False
 
 
 @dataclass(slots=True)
@@ -165,6 +216,10 @@ class _Found:
     piped: tuple[tuple[str, ...], ...] = ()
     guards: tuple[Guard, ...] = ()
     recorded: tuple[str, ...] = ()
+    ends: bool = False
+    fails_branch: bool = False
+    # What the compound commands around it redirect their output to (`{ echo a; } > out`).
+    enclosing: tuple[str, ...] = ()
 
 
 # An assignment of the last background job's process id (`pid=$!`, `PIDS="$PIDS $!"`, `pids+=($!)`).
@@ -190,6 +245,8 @@ class _Level:
     found: list[_Found] = field(default_factory=list)
     substitutions: list[Word] = field(default_factory=list)  # the words that hold them, in order
     guards: tuple[Guard, ...] = ()  # the tests the branch being walked runs under
+    tail: bool = False  # whether what is walked ends the script: nothing after it runs
+    braces: list[bool] = field(default_factory=list)  # PowerShell's open blocks: whether each is a switch's body
 
     def line(self, offset: int) -> int:
         return self.root.line_of(offset)
@@ -201,114 +258,140 @@ class _Level:
 
     # walking the tree
 
-    def script(self, script: Script, condition: str) -> None:
-        for item in script.items:
-            self.item(item, condition)
+    def script(self, script: Script, condition: str = "", *, tail: bool = False) -> None:
+        for index, item in enumerate(script.items):
+            self.item(item, condition, tail=tail and index == len(script.items) - 1)
 
-    def item(self, item: Item, condition: str) -> None:
+    def item(self, item: Item, condition: str, *, tail: bool) -> None:
         chain = item.list
         for index, pipeline in enumerate(chain.pipelines):
             after = chain.operators[index] if index < len(chain.operators) else item.terminator
             rest = chain.pipelines[index + 1 :] if after == "||" else ()
+            self.tail = tail and index == len(chain.pipelines) - 1
             self.pipeline(pipeline, after, rest, condition)
 
     def pipeline(self, pipeline: Pipeline, after: str, rest: tuple[Pipeline, ...], condition: str) -> None:
         piped: list[tuple[str, ...]] = []
+        tail = self.tail
         for index, command in enumerate(pipeline.commands):
             last = index == len(pipeline.commands) - 1
+            self.tail = tail and last
             operator = after if last else pipeline.operators[index]
             negated = "!" if pipeline.negated and index == 0 else ""
+            # A piped command's status reaches `||` only through the pipe's last command.
+            given = rest if last else ()  # pragma: no mutate
             if isinstance(command, Simple):
                 found = len(self.found)
-                self.simple(command, operator, condition or negated, rest if last else (), tuple(piped))
+                self.simple(command, operator, condition or negated, given, tuple(piped))
                 piped.append(self.found[-1].argv if len(self.found) > found else ())
             else:
-                self.compound(command, operator, condition or negated, rest if last else ())
+                self.compound(command, operator, condition or negated, given)
                 piped.append(())
 
     def simple(
         self,
         command: Simple,
-        operator: str,
-        condition: str,
-        rest: tuple[Pipeline, ...],
+        operator: str = "",
+        condition: str = "",
+        rest: tuple[Pipeline, ...] = (),
         piped: tuple[tuple[str, ...], ...] = (),
     ) -> None:
-        self.substitutions.extend(_words_of(command))
+        if self.dialect is POWERSHELL and any(map(_brace, command.words)):
+            blocks = _blocks(command, self.braces)
+            # A PowerShell block's body is its own commands (`if ($x) { make }`; #828); the last part has the operator.
+            for index, block in enumerate(blocks):
+                last = index == len(blocks) - 1
+                self.simple(block, operator if last else "", condition, rest if last else (), piped)
+            return
+        self.substitutions.extend(words_in(command))
         argv = tuple(word.value for word in command.words)
         if self.dialect is POWERSHELL:
-            argv, condition = self.powershell_words(command, argv, condition)
+            # No PowerShell input reaches here under a condition: it parses to no `!` or condition-bearing compound.
+            argv, condition = self.powershell_words(command, argv, condition)  # pragma: no mutate
         elif self.dialect is CMD:
             argv = _cmd_words(argv)
         env = tuple((assignment.name, _assigned(assignment)) for assignment in command.assignments)
-        if argv or (command.assignments and any(next(word.substitutions(), None) for word in _words_of(command))):
-            # An assignment alone (`X=$(detekt-cli …)`) runs nothing itself, but has its substitution's status.
-            self.found.append(_Found(command, argv, env, operator, condition, rest, piped=piped, guards=self.guards))
+        if argv or any(next(word.substitutions(), None) for word in words_in(command)):
+            # An assignment or redirection alone (`X=$(detekt-cli …)`) runs nothing itself, but has its substitution's
+            # status.
+            found = _Found(
+                command, argv, env, operator, condition, rest, piped=piped, guards=self.guards, ends=self.tail
+            )
+            self.found.append(found)
 
-    def powershell_words(self, command: Simple, argv: tuple[str, ...], condition: str) -> tuple[tuple[str, ...], str]:
-        """PowerShell words with leading keywords dropped (a condition keyword applies up to `then`/`do` on its line);
-        a closing word drops the command."""
-        keywords = 0
-        line = self.line(command.start)
-        previous = self.found[-1] if self.found else None
-        if previous is not None and self.line(previous.command.start) == line and previous.condition in _CONDITIONS:
-            condition = condition or previous.condition
-        while keywords < len(argv) and argv[keywords] in _KEYWORDS:
-            keyword = argv[keywords]
-            condition = keyword if keyword in _CONDITIONS else "" if keyword in _BODIES else condition
-            keywords += 1
-        argv = argv[keywords:]
-        if argv[:1] in (("for",), ("select",)) or (argv and argv[0] in _CLOSING):
+    @staticmethod
+    def powershell_words(command: Simple, argv: tuple[str, ...], condition: str) -> tuple[tuple[str, ...], str]:
+        """PowerShell words with a leading keyword dropped (braces part keywords: `_blocks`): a condition keyword's
+        test is a condition, never an assignment; a loop's or handler's header or a block's keyword runs nothing
+        (#828)."""
+        if not argv:
+            return argv, condition
+        keyword = argv[0].lower()  # keywords are written in any case
+        if keyword not in _POWERSHELL_KEYWORDS:
+            return _powershell_assigned(command.words, argv), condition
+        if keyword not in _POWERSHELL_CONDITIONS:
             return (), condition
-        return _powershell_assigned(command.words[keywords:], argv), condition
+        return argv[1:], argv[0]
 
-    def compound(self, command: Compounded, operator: str, condition: str, rest: tuple[Pipeline, ...]) -> None:
+    def compound(
+        self, command: Compounded, operator: str = "", condition: str = "", rest: tuple[Pipeline, ...] = ()
+    ) -> None:
         before = len(self.found)
         inner = command.command
         for redirection in command.redirections:
             if redirection.target is not None:
                 self.substitutions.append(redirection.target)
+        tail, self.tail = self.tail, False
         if isinstance(inner, (Subshell, Group)):
-            self.script(inner.body, condition)
+            self.script(inner.body, condition, tail=tail)
         elif isinstance(inner, If):
-            self.branches(inner)
+            self.branches(inner, tail=tail)
         elif isinstance(inner, Loop):
             self.script(inner.condition, inner.keyword)
-            self.script(inner.body, "")
+            self.script(inner.body)
         else:
-            self.other(inner)
+            self.other(inner, tail=tail)
+        written = _written(command.redirections)
+        for found in self.found[before:]:
+            found.enclosing += written
         self.inherit(before, inner.end, operator, rest)
 
-    def branches(self, command: If) -> None:
+    def branches(self, command: If, *, tail: bool) -> None:
         outer, earlier = self.guards, list[Guard | None]()
         for clause in command.clauses:
             self.guards = outer + _unless(earlier)
             self.script(clause.condition, clause.keyword)
+            self.mark_failing(command, clause)
             guard = guard_of(clause.condition)
             self.guards = outer + _unless(earlier) + ((guard,) if guard is not None else ())
-            self.script(clause.body, "")
+            self.script(clause.body, tail=tail)
             earlier.append(guard)
         if command.otherwise is not None:
             self.guards = outer + _unless(earlier)
-            self.script(command.otherwise, "")
+            self.script(command.otherwise, tail=tail)
         self.guards = outer
 
-    def other(self, command: object) -> None:
+    def mark_failing(self, command: If, clause: Clause) -> None:
+        """Mark a clause's lone condition command when the branch its failure takes can only fail the script."""
+        if not self.found or self.found[-1].command is not _lone(clause.condition):
+            return
+        branch = _failure_branch(command, clause)
+        self.found[-1].fails_branch = branch is not None and ends_in_failure(branch)
+
+    def other(self, command: object, *, tail: bool) -> None:
         if isinstance(command, For):
             self.substitutions.extend(command.words or ())
-            self.script(command.body, "")
+            self.script(command.body)
         elif isinstance(command, Case):
             self.substitutions.extend([command.subject] if command.subject else [])
             for case_item in command.items:
                 self.substitutions.extend(case_item.patterns)
-                self.script(case_item.body, "")
+                self.script(case_item.body, tail=tail)
         elif isinstance(command, Test):
             self.substitutions.extend(command.words)
         elif isinstance(command, Function):
             body = command.body
-            self.compound(Compounded(body, ()), "", "", ()) if not isinstance(body, Simple) else self.simple(
-                body, "", "", ()
-            )
+            self.compound(Compounded(body, ())) if not isinstance(body, Simple) else self.simple(body)
 
     def inherit(self, before: int, end: int, operator: str, rest: tuple[Pipeline, ...]) -> None:
         """Give a compound command's operator to its last command if that ends the line without one
@@ -338,17 +421,19 @@ class _Level:
 
     def fallback(self, found: _Found) -> str:
         """`ShellCommand.fallback`: "" when it fails again (`exit 1`), tests the status, or goes past the line."""
-        if found.operator != "||" or not found.rest:
+        if not found.rest:  # it is followed by `||`
             return ""
         start, end = _extent(found.rest[0]), _extent(found.rest[-1])
         line = self.line(found.command.start)
         if self.line(end[1] - 1) != line or READS_STATUS.search(self.text[start[0] : end[1]]):
             return ""
-        level = _Level(self.text, self.root, self.dialect)
+        # Walking reads no text.
+        level = _Level(self.text, self.root, self.dialect)  # pragma: no mutate
         for pipeline in found.rest:
-            level.pipeline(pipeline, "", (), "")
+            # Only the words of what follows `||` are read, not its operators or conditions.
+            level.pipeline(pipeline, "", (), "")  # pragma: no mutate
         commands = [other for other in level.found if other.argv]
-        if not commands or any(_fails(other.argv) for other in commands):
+        if not commands or any(fails(other.argv, after_failure=True) for other in commands):
             return ""
         text = " ".join(commands[0].argv)
         return text if len(text) <= _FALLBACK_SHOWN else f"{commands[0].argv[0]} …"
@@ -423,6 +508,9 @@ class _Level:
             span=found.command.span,
             guards=found.guards,
             recorded=found.recorded,
+            ends=found.ends,
+            fails_branch=found.fails_branch,
+            writes=(*_written(found.command.redirections), *found.enclosing),
         )
 
 
@@ -462,6 +550,46 @@ def _after_cmd_test(words: tuple[str, ...]) -> tuple[str, ...]:
     return words[1:]
 
 
+def _brace(word: Word) -> bool:
+    return not word.quoted and word.value in ("{", "}", "{}")
+
+
+def _blocks(command: Simple, braces: list[bool]) -> list[Simple]:
+    """A PowerShell command with braces split at them (`if ($x) { make } else { ninja }`, `{}` empty): each part, but a
+    switch's labels (`'a' { make }`). The first part keeps the assignments and the redirections (whose substitutions
+    run before the line's commands). `braces` are the blocks open before it, updated: whether each is a switch's."""
+    parts: list[tuple[list[Word], bool]] = [([], bool(braces) and braces[-1])]
+    for word in command.words:
+        if not _brace(word):
+            parts[-1][0].append(word)
+            continue
+        if word.value != "}":  # `{` or `{}`
+            header = parts[-1][0]
+            braces.append(bool(header) and header[0].value.lower() == "switch")
+        if word.value != "{" and braces:  # `}` or `{}`
+            braces.pop()
+        parts.append(([], bool(braces) and braces[-1]))
+    found = [(words, label) for words, label in parts if words]
+    if not found:
+        return []  # braces alone (`}`)
+    (first, first_label), *rest = found
+    kept = [] if first_label else [_part(first, command.assignments, command.redirections)]
+    return [*kept, *(_part(words, (), ()) for words, label in rest if not label)]
+
+
+def _part(words: list[Word], assignments: tuple[Assignment, ...], redirections: tuple[Redirection, ...]) -> Simple:
+    """One part of a command split at its braces, spanning its words."""
+    start, end = words[0].span, words[-1].span
+    return Simple(
+        assignments,
+        tuple(words),
+        redirections,
+        words[0].start,
+        words[-1].end,
+        Span(start.line, start.column, end.end_line, end.end_column),
+    )
+
+
 # PowerShell assignment operators, and a command name that may start the assigned value (`$r = gh …`).
 _POWERSHELL_ASSIGNMENT = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "??="})
 _POWERSHELL_COMMAND = re.compile(r"[A-Za-z][\w.-]*")
@@ -479,18 +607,7 @@ def _powershell_assigned(words: tuple[Word, ...], argv: tuple[str, ...]) -> tupl
 
 def _extent(pipeline: Pipeline) -> tuple[int, int]:
     first, last = pipeline.commands[0], pipeline.commands[-1]
-    start = first.start if isinstance(first, Simple) else first.command.start
-    end = last.end if isinstance(last, Simple) else last.command.end
-    return start, end
-
-
-def _words_of(command: Simple) -> list[Word]:
-    words = [assignment.value for assignment in command.assignments]
-    for assignment in command.assignments:
-        words.extend(assignment.elements or ())
-    words.extend(command.words)
-    words.extend(redirection.target for redirection in command.redirections if redirection.target is not None)
-    return words
+    return first.start, last.end
 
 
 def _assigned(assignment: Assignment) -> str:
@@ -501,7 +618,7 @@ def _assigned(assignment: Assignment) -> str:
 
 
 # What a command takes from the assignment it stands in for (see `_Level.commands_of`).
-_STATUS_FIELDS = ("operator", "condition", "fallback", "checked", "nested")
+_STATUS_FIELDS = ("operator", "condition", "fallback", "checked", "nested", "ends")
 
 
 def _within(word: Word, command: Simple) -> bool:
@@ -520,8 +637,42 @@ def _nested(found: ShellCommand | Unsplittable, guards: tuple[Guard, ...]) -> Sh
 
 def _derived(text: str, script: Script, dialect: Dialect) -> Iterator[ShellCommand | Unsplittable]:
     level = _Level(text, script, dialect)
-    level.script(script, "")
+    level.script(script, tail=True)
     return level.stream()
+
+
+# Redirections that write a file (`>`, `>>`, `&>`): not `>&2`, whose target is a descriptor.
+_WRITING = frozenset({">", ">>", ">|", "&>", "&>>"})
+# Programs whose operands are files they write.
+_FILE_WRITERS = frozenset({"tee", "touch"})
+
+
+@functools.lru_cache(maxsize=4096)  # pragma: no mutate (any size caches; lines repeat across jobs)
+def _written(redirections: tuple[Redirection, ...]) -> tuple[str, ...]:
+    """The files `redirections` write to."""
+    return tuple(
+        redirection.target.value
+        for redirection in redirections
+        if redirection.operator in _WRITING and redirection.target is not None
+    )
+
+
+def file_operands(argv: tuple[str, ...]) -> tuple[str, ...]:
+    """The files a command's `argv` writes as operands: `tee` and `touch`'s. A wrapper's (`sudo tee`) are its launched
+    command's."""
+    if not argv or argv[0] not in _FILE_WRITERS:
+        return ()
+    return tuple(word for word in argv[1:] if not word.startswith("-"))
+
+
+def written_paths(line: str) -> tuple[str, ...]:
+    """The files a command line writes, as written: its redirections' targets, a compound command's included, and the
+    operands of `tee` and `touch` (#856)."""
+    found: list[str] = []
+    for command in split_script(line):
+        if isinstance(command, ShellCommand):
+            found.extend((*command.writes, *file_operands(command.argv)))
+    return tuple(found)
 
 
 def split_script(
@@ -546,8 +697,11 @@ __all__ = [
     "ShellSyntaxError",
     "Unsplittable",
     "command_line",
+    "file_operands",
     "guard_of",
     "quoted",
+    "set_words",
     "split_script",
     "split_words",
+    "written_paths",
 ]

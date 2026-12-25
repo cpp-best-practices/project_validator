@@ -18,11 +18,12 @@ from typing import cast
 
 from project_validator import policy_tables
 from project_validator.build_systems.cmake.conditions import CONFIGURATION, LANGUAGE, constant
-from project_validator.build_systems.cmake.evaluation import Frame
+from project_validator.build_systems.cmake.evaluation import Frame, Scope, first_searched
 from project_validator.build_systems.cmake.generator_expressions import generated
 from project_validator.build_systems.cmake.syntax import Invocation
-from project_validator.build_systems.cmake.values import Item, Value, elements
+from project_validator.build_systems.cmake.values import Item, Value, by_argument, elements
 from project_validator.facts import Fact, Origin, Setting
+from project_validator.facts.arguments import program
 from project_validator.facts.build import (
     BuildSetting,
     BuildTarget,
@@ -140,6 +141,12 @@ class _Placed:
     directory: str
     order: int
     scope: str = "PRIVATE"
+    # A directory's last values reach its own targets only: a subdirectory has those it saw when added (#818).
+    here_only: bool = False
+
+    def covers(self, directory: str) -> bool:
+        """Whether a target defined in `directory` is where the option applies."""
+        return directory == self.directory if self.here_only else within(directory, self.directory)
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +163,8 @@ class _Link:
 def _really_evaluated(frame: Frame) -> bool:
     """Whether evaluation got here from a CMakeLists.txt or a file it includes: not a function nothing calls, nor a
     file nothing includes (a `cmake -P` script)."""
-    if frame.stack[:1] == () or not frame.stack[0].endswith((".txt", ".cmake")):
+    # Not an uncalled function or macro, nor one only they call (its stack starts at the uncalled one).
+    if not frame.stack or not frame.stack[0].endswith((".txt", ".cmake")):  # pragma: no mutate (unincluded: see below)
         return False
     unread = f"{frame.stack[0]} is included"
     return not all(unread in applies.requires for applies in disjuncts(frame.condition))
@@ -183,10 +191,10 @@ def _registered_test(words: list[str]) -> tuple[str, ...]:
 
 def _no_op(command: tuple[str, ...]) -> bool:
     """Whether a test's command cannot fail: `true`, `echo`, `cmake -E echo` (upstream #480)."""
-    program = PurePosixPath(command[0]).name if command else ""
-    if program == "cmake" and command[1:2] == ("-E",):
-        return command[2:3] != () and command[2] in _NO_OP["cmake_modes"]
-    return program in policy_tables.load("inert_commands")["programs_that_do_nothing"]
+    name = program(command)
+    if name == "cmake" and command[1:2] == ("-E",):
+        return len(command) > 2 and command[2] in _NO_OP["cmake_modes"]
+    return name in policy_tables.load("inert_commands")["programs_that_do_nothing"]
 
 
 @dataclass(slots=True)
@@ -238,16 +246,16 @@ class Collector:
             self.facts.append(Declared(origin=frame.origin(invocation), manager=manager))
 
     def finished(self, frame: Frame) -> None:
-        """The CMake variables a directory set last, as settings; those that hold flags, as options too, reaching
-        every target of the directory."""
+        """The CMake variables a directory has last, its own or as its parents had them when it was added, as
+        settings; those that hold flags, as options too, reaching every target of the directory itself."""
         start = len(self.facts)
-        for name, items in frame.scope.variables.items():
+        for name, items in _visible(frame.scope).items():
             if items is None or not name.startswith("CMAKE_"):
                 continue
             for item in items:
                 if item.origin is not None:
                     self._variable(frame, name, item, item.origin)
-        self._place(start, _Placed(frame.directory, -1))
+        self._place(start, _Placed(frame.directory, -1, here_only=True))  # pragma: no mutate (orders start at 1)
 
     def _place(self, start: int, placed: _Placed) -> None:
         """Record where the facts from `start` on were set: the callers add only options and settings."""
@@ -311,7 +319,8 @@ class Collector:
             return frozenset(
                 found
                 for found, target in targets.items()
-                if target.order > placed.order and within(target.directory, placed.directory)
+                if target.order > placed.order  # pragma: no mutate (one order per command)
+                and placed.covers(target.directory)
             )
         name = self.aliases.get(name, name)
         own = {name} if placed.scope != "INTERFACE" and name in targets else set()
@@ -553,22 +562,11 @@ def _set_target_properties(collector: Collector, frame: Frame, invocation: Invoc
     if "PROPERTIES" not in texts:
         return
     split = texts.index("PROPERTIES")
-    pairs = _arguments(words[split + 1 :])
+    pairs = by_argument(words[split + 1 :])
     for target in texts[:split]:
-        for name, values in zip(pairs[::2], pairs[1::2], strict=False):
+        # A last name with no value sets nothing.
+        for name, values in zip(pairs[::2], pairs[1::2], strict=False):  # pragma: no mutate (strict's default is False)
             _property(collector, frame, invocation, target, name[0].text, values)
-
-
-def _arguments(words: list[Value]) -> list[list[Value]]:
-    """`words` grouped by argument: values an argument takes in other builds (set in both `if()` branches) follow
-    the first."""
-    arguments: list[list[Value]] = []
-    for word in words:
-        if word.choice == 0 or not arguments:
-            arguments.append([word])
-        else:
-            arguments[-1].append(word)
-    return arguments
 
 
 def _set_property(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
@@ -577,7 +575,7 @@ def _set_property(collector: Collector, frame: Frame, invocation: Invocation, wo
     if "PROPERTY" not in texts or texts[0] not in ("TARGET", "DIRECTORY", "GLOBAL"):
         return
     split = texts.index("PROPERTY")
-    if split + 1 >= len(words):
+    if split + 1 >= len(words):  # pragma: no mutate (a property with no value sets nothing)
         return
     targets = (
         [text for text in texts[1:split] if text not in ("APPEND", "APPEND_STRING")] if texts[0] == "TARGET" else [None]
@@ -588,7 +586,7 @@ def _set_property(collector: Collector, frame: Frame, invocation: Invocation, wo
 
 def _option(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
     """An option's default (`option`, `cmake_dependent_option`); a dependent option's condition is a guard."""
-    arguments = _arguments(words)
+    arguments = by_argument(words)
     if len(arguments) >= 2:
         for value in arguments[2] if len(arguments) > 2 else [Value("OFF")]:
             collector.setting(frame, invocation, words[0].text, value, None, default=True)
@@ -631,10 +629,8 @@ def _set(collector: Collector, frame: Frame, invocation: Invocation, words: list
 def _find_program(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
     """`find_program(VAR name...)`: the variable holds the first name searched for, in the builds it runs in (CTest's
     `MEMORYCHECK_COMMAND` found as valgrind runs the tests under it)."""
-    texts = [word.text for word in words]
-    names = texts[texts.index("NAMES") + 1 :] if "NAMES" in texts else texts[1:2]
-    if texts and names:
-        collector.setting(frame, invocation, texts[0], Value(names[0], words[0].when), None)
+    if (found := first_searched([word.text for word in words])) is not None:
+        collector.setting(frame, invocation, words[0].text, Value(found, words[0].when), None)
 
 
 def _enable_testing(collector: Collector, frame: Frame, invocation: Invocation, _words: list[Value]) -> None:
@@ -672,12 +668,11 @@ def _add_custom_target(collector: Collector, frame: Frame, invocation: Invocatio
     texts = [word.text for word in words]
     built_by_all = texts[1:2] == ["ALL"]
     rest = words[2 if built_by_all else 1 :]
-    depends = texts[texts.index("DEPENDS") + 1 :] if "DEPENDS" in texts else []
     target = CustomTarget(
         name=texts[0],
         all=built_by_all,
         commands=tuple(_commands(rest, frame.origin(invocation))),
-        depends=tuple(name for name in depends if name not in _CUSTOM_TARGET_KEYWORDS),
+        depends=_following(texts[1:], "DEPENDS", _CUSTOM_TARGET_KEYWORDS),  # up to the next keyword (#847)
         directory=frame.directory,
     )
     collector.targets.setdefault(target.name, []).append(target)
@@ -696,10 +691,21 @@ def _add_custom_command(collector: Collector, frame: Frame, invocation: Invocati
         collector.targets.setdefault(output, []).append(target)
 
 
-def _following(texts: list[str], keyword: str) -> tuple[str, ...]:
-    """The words after `keyword`, up to the next keyword of `add_custom_command`."""
+def _visible(scope: Scope) -> dict[str, tuple[Item, ...] | None]:
+    """Each variable `scope` sees: its own, else its nearest parent's."""
+    visible: dict[str, tuple[Item, ...] | None] = {}
+    found: Scope | None = scope
+    while found is not None:
+        for name, items in found.variables.items():
+            visible.setdefault(name, items)
+        found = found.parent
+    return visible
+
+
+def _following(texts: list[str], keyword: str, keywords: frozenset[str] = _CUSTOM_COMMAND_KEYWORDS) -> tuple[str, ...]:
+    """The words after `keyword`, up to the next of the command's `keywords` (`add_custom_command`'s by default)."""
     rest = texts[texts.index(keyword) + 1 :] if keyword in texts else []
-    return tuple(takewhile(lambda text: text not in _CUSTOM_COMMAND_KEYWORDS, rest))
+    return tuple(takewhile(lambda text: text not in keywords, rest))
 
 
 def target_of(program: str) -> str:

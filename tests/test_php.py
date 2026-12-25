@@ -233,7 +233,7 @@ class AnalysisTests(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, FUNCTION_LIMITS, files, PHP).status, Status.FAIL)
         unreadable = {"phpmd.xml": "<ruleset", **ci("phpmd src text phpmd.xml")}
-        self.assertEqual(run_as(self, FUNCTION_LIMITS, unreadable, PHP).status, Status.ERROR)
+        self.assertEqual(run_as(self, FUNCTION_LIMITS, unreadable, PHP).status, Status.UNKNOWN)
 
     def test_phpstan_or_psalm_type_check_and_a_high_level_is_strict(self) -> None:
         cases = {
@@ -268,7 +268,9 @@ class DependencyTests(unittest.TestCase):
     def test_an_application_locks_its_dependencies(self) -> None:
         declared = _composer(type="project", require={"php": ">=8.3", "ext-json": "*", "psr/log": "^3"})
         expected = Result.warned(
-            "dependencies are declared in composer.json (Composer) but not locked", COMPOSER_PACKAGES.lock_hint
+            "dependencies are declared in composer.json (Composer) but not locked",
+            COMPOSER_PACKAGES.lock_hint,
+            cause="core-only",
         )
         self.assertEqual(self._run(declared), expected)
         locked = self._run({**declared, "composer.lock": "{}"})

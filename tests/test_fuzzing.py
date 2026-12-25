@@ -47,7 +47,7 @@ from project_validator.facts.tools import ToolRun
 from project_validator.policy.fuzzing import KEEP, judge_fuzzing
 from project_validator.questions import Answer
 from project_validator.questions.fuzz_corpus import NOT_SET, fuzz_time
-from project_validator.questions.fuzzing import FuzzAnswer, _other, _other_runs, fuzzing
+from project_validator.questions.fuzzing import FuzzAnswer, _other, fuzzing
 from project_validator.questions.tooling import Ran, ToolAnswer
 from tests.support import (
     GITHUB_WORKFLOW,
@@ -57,6 +57,11 @@ from tests.support import (
     project_facts,
     workflow_steps,
 )
+
+
+def _run_names(facts: Facts, unit: str, language: str) -> tuple[str, ...]:
+    """The names of the fuzzer runs that are not tools."""
+    return tuple(run.name for run in _other(facts, unit, language))
 
 
 class FuzzAspectTests(unittest.TestCase):
@@ -282,7 +287,7 @@ class CFuzzingTests(unittest.TestCase):
 
 def _ctest_entries(files: dict[str, str]) -> tuple[str, ...]:
     facts = project_facts(files)
-    return tuple(entry for entry in _other_runs(facts, ".", "C++") if entry.startswith("CTest"))
+    return tuple(entry for entry in _run_names(facts, ".", "C++") if entry.startswith("CTest"))
 
 
 MIXED_FILES = {
@@ -369,8 +374,8 @@ class CTestFuzzTimeTests(unittest.TestCase):
             **github_job("ubuntu-latest", "ctest --test-dir build"),
         }
         facts = project_facts(files)
-        self.assertEqual(_other_runs(facts, "app", "C++"), ())
-        self.assertEqual(_other_runs(facts, "lib", "C++"), ("CTest (lib/CMakeLists.txt): fuzz_tester_run",))
+        self.assertEqual(_run_names(facts, "app", "C++"), ())
+        self.assertEqual(_run_names(facts, "lib", "C++"), ("CTest (lib/CMakeLists.txt): fuzz_tester_run",))
 
     def test_only_ctest_s_test_registrations_are_read(self) -> None:
         files = {"CMakeLists.txt": "project(x CXX)\n", **github_job("ubuntu-latest", "ctest --test-dir build")}
@@ -379,9 +384,9 @@ class CTestFuzzTimeTests(unittest.TestCase):
         for tool, key in (("Other", "test"), ("CTest", "other")):
             with self.subTest(tool=tool, key=key):
                 facts = Facts([*project_facts(files), Setting(origin=origin, tool=tool, key=key, value=words)])
-                self.assertEqual(_other_runs(facts, ".", "C++"), ())
+                self.assertEqual(_run_names(facts, ".", "C++"), ())
         facts = Facts([*project_facts(files), Setting(origin=origin, tool="CTest", key="test", value=words)])
-        self.assertEqual(_other_runs(facts, ".", "C++"), ("CTest (CMakeLists.txt): fuzz_tester_run",))
+        self.assertEqual(_run_names(facts, ".", "C++"), ("CTest (CMakeLists.txt): fuzz_tester_run",))
 
     def test_jobs_that_disagree_or_nothing_setting_it_leave_it_unresolved(self) -> None:
         cache = 'set(FUZZ_RUNTIME 10 CACHE STRING "seconds")\n'
@@ -404,7 +409,7 @@ class CTestLanguageTests(unittest.TestCase):
                 "empty on each run",
                 KEEP,
                 "fuzzing time of CTest (CMakeLists.txt): fuzz_tester_run: 10 seconds",
-                held="rest",
+                cause="core-only",
             ),
         )
         self.assertEqual(
@@ -535,6 +540,7 @@ class DotnetFuzzingTests(unittest.TestCase):
         for line in (
             "libfuzzer-dotnet --target_path=x -max_total_time=30",
             "afl-fuzz -i in -o out -- dotnet bin/App.Fuzz.dll",
+            "afl-fuzz -i in -o out -- dotnet run --project Fuzz",
         ):
             with self.subTest(line=line):
                 self.assertIsNotNone(SHARPFUZZ.claims(command(line), facts))
@@ -682,7 +688,7 @@ class FuzzCorpusTests(unittest.TestCase):
                 "fuzz targets in 1 file, run by libFuzzer, but the corpus starts empty on each run",
                 KEEP,
                 "fuzzing time of ./build/fuzz corpus: 60 seconds",
-                held="rest",
+                cause="core-only",
             ),
         )
 
@@ -703,6 +709,26 @@ class FuzzCorpusTests(unittest.TestCase):
         self.assertEqual(result.status, Status.PASS)
         self.assertIn("corpus: committed seed corpus seeds/http", result.details)
         self.assertIn("fuzzing time of ./build/fuzz: 1000 runs", result.details)
+
+    def test_a_seed_input_is_all_after_the_first_equals_sign(self) -> None:
+        line = "./build/fuzz -seed_inputs=seeds/a=b -runs=10"
+        result = _judged({**CPP_TARGET, "seeds/a=b/x": "x", **workflow_steps(line)})
+        self.assertIn("corpus: committed seed corpus seeds/a=b", result.details)
+
+    def test_an_option_or_a_listing_file_is_no_corpus_directory(self) -> None:
+        """libFuzzer reads `-word` as a flag and `@file` as a list of inputs, whatever folders the repository has."""
+        line = "./build/fuzz -seeds -seed_inputs=@seeds -runs=10"
+        result = _judged({**CPP_TARGET, "-seeds/a": "x", "@seeds/a": "x", **workflow_steps(line)})
+        self.assertEqual(result.status, Status.WARN)
+
+    def test_only_a_fuzzer_s_own_program_takes_corpus_directories(self) -> None:
+        """Jazzer.js under jest: jest's arguments select tests, not corpus directories (policy/fuzzing.toml)."""
+        jest = {"run": "npx jest testdata", "env": {"JAZZER_FUZZ": "1"}}
+        own = {**JS_TARGET, "testdata/a": "x", **workflow_steps("npx jazzer fuzz/a.fuzz.js testdata")}
+        self.assertEqual(_judged(own, "JavaScript").status, Status.PASS)
+        self.assertEqual(
+            _judged({**JS_TARGET, "testdata/a": "x", **workflow_steps(jest)}, "JavaScript").status, Status.WARN
+        )
 
     def test_a_directory_holding_fuzz_targets_is_no_corpus(self) -> None:
         result = _judged({**CPP_TARGET, **workflow_steps("./build/fuzz fuzz -max_total_time=60")})
@@ -774,7 +800,7 @@ class FuzzCorpusTests(unittest.TestCase):
     def test_cifuzz_reads_the_oss_fuzz_corpus_only_shown_by_its_badge(self) -> None:
         cifuzz = {"uses": "google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master", "with": {"fuzz-seconds": "300"}}
         files = {**CPP_TARGET, **workflow_steps(cifuzz)}
-        self.assertEqual(_judged(files).status, Status.ERROR)
+        self.assertEqual(_judged(files).status, Status.UNKNOWN)
         self.assertEqual(_judged(files, allow_unknown=True).status, Status.WARN)
         badge = "![fuzzing](https://oss-fuzz-build-logs.storage.googleapis.com/badges/x.svg)\n"
         result = _judged({**files, "README.md": badge})
@@ -792,6 +818,14 @@ class FuzzCorpusTests(unittest.TestCase):
         self.assertIn("fuzzing time of cargo fuzz run parse: 30 seconds", warned.details)
         passed = _judged({**files, "fuzz/corpus/parse/seed": "x"}, "Rust")
         self.assertIn("corpus: committed seed corpus fuzz/corpus", passed.details)
+
+    def test_atheris_reads_the_corpus_whichever_python_runs_it(self) -> None:
+        """Any interpreter atheris runs under gives its plain arguments as corpus directories (#941)."""
+        for python in ("python", "python3.13", "pypy3", "py", "coverage run"):
+            with self.subTest(python=python):
+                run = workflow_steps(f"{python} tests/fuzz/fuzz_x.py corpus -runs=10")
+                result = _judged({**PYTHON_PROJECT, "corpus/seed": "x", **run}, "Python")
+                self.assertIn("corpus: committed seed corpus corpus", result.details)
 
     def test_go_seeds_given_in_code_or_testdata_are_a_seed_corpus(self) -> None:
         files = {"go.mod": "module a\n", **workflow_steps("go test -fuzz=FuzzParse -fuzztime 30s ./...")}

@@ -146,6 +146,19 @@
       "group": "You could also use",
       "subject": "commit message lint",
       "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+    },
+    {
+      "data": {
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
+      },
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -244,7 +257,9 @@
           {
             "answer": "yes",
             "committed": [],
+            "inside": 0,
             "language": "Rust",
+            "tracked": 19,
             "unit": "."
           }
         ]
@@ -428,7 +443,8 @@
                 "cargo-llvm-cov"
               ],
               "gates": {
-                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines"
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines",
+                "cargo-tarpaulin": "cargo tarpaulin --fail-under"
               },
               "known": [
                 "cargo llvm-cov",
@@ -519,7 +535,8 @@
                 "cargo-llvm-cov"
               ],
               "gates": {
-                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines"
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines",
+                "cargo-tarpaulin": "cargo tarpaulin --fail-under"
               },
               "known": [
                 "cargo llvm-cov",
@@ -1907,9 +1924,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1999,7 +2014,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "TOML in the root: 1 TOML file parses, and CI reads it with cargo; TOML in fuzz: 1 TOML file parses, and CI reads it with cargo; YAML in the root: 7 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "TOML in the root: 1 TOML file parses, and CI reads it with cargo; TOML in fuzz (tests only): 1 TOML file parses, and CI reads it with cargo; YAML in the root: 7 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -2140,12 +2155,7 @@
     },
     "static-analysis": {
       "details": [],
-      "message": "the root: clippy (Cargo.toml) runs; fuzz: clippy (fuzz/Cargo.toml) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
+      "message": "the root: clippy (Cargo.toml) runs; fuzz (tests only): clippy (fuzz/Cargo.toml) runs",
       "status": "PASS"
     },
     "tests-run": {

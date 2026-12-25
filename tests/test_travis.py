@@ -6,7 +6,7 @@ import json
 import unittest
 
 from project_validator.facts import CiJob, Command, Facts, Unknown
-from tests.support import ci_jobs, config_facts
+from tests.support import argvs, ci_jobs, config_facts
 
 
 def _facts(travis: object, **files: str) -> Facts:
@@ -94,12 +94,29 @@ class TravisJobTests(unittest.TestCase):
         self.assertEqual(advisories["make"], "in after_script, whose failure Travis CI ignores")
 
     def test_a_job_with_the_default_script_of_its_language_is_unknown(self) -> None:
-        unknowns = _facts({"language": "ruby", "rvm": "3.3"}).of(Unknown)
+        unknowns = _facts({"jobs": {"include": [{"language": "ruby", "rvm": "3.3"}]}}).of(Unknown)
         self.assertEqual(
-            [(unknown.subject, unknown.reason) for unknown in unknowns],
-            [("the commands of job 3.3", "it runs the default script of language ruby, which is not read")],
+            [(unknown.subject, unknown.reason, unknown.origin.path, unknown.origin.at) for unknown in unknowns],
+            [
+                (
+                    "the commands of job 3.3",
+                    "it runs the default script of language ruby, which is not read",
+                    ".travis.yml",
+                    ("jobs", "include", 0),
+                )
+            ],
         )
-        self.assertEqual(_facts({"language": "generic", "os": "linux"}).of(Unknown), ())
+        for travis in ({"language": "generic", "os": "linux"}, {"language": "ruby", "script": "rake"}, {"os": "linux"}):
+            with self.subTest(travis=travis):
+                self.assertEqual(_facts(travis).of(Unknown), ())
+
+    def test_a_job_s_provider_place_and_services(self) -> None:
+        included = {"services": ["docker", "postgresql"], "script": "make"}
+        [job] = _facts({"jobs": {"include": [included]}}).of(CiJob)
+        self.assertEqual(
+            (job.provider, job.origin.path, job.origin.at, job.services),
+            ("Travis CI", ".travis.yml", ("jobs", "include", 0), ("docker", "postgresql")),
+        )
 
     def test_words_elsewhere_in_the_file_name_no_os_or_ecosystem(self) -> None:
         """A Windows release asset name is no Windows job, and `gem install fpm` is no Fortran (golang-migrate)."""
@@ -124,3 +141,59 @@ class TravisJobTests(unittest.TestCase):
 
     def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:  # duplicate: ok
         self.assertEqual(_facts(["a"]).of(CiJob), ())
+
+
+EXPANDED = {
+    "language": "cpp",
+    "os": ["linux", "windows"],
+    "compiler": ["gcc", "clang"],
+    "env": {"global": ["G=1"], "jobs": ["A=1", "A=2"]},
+    "matrix": {
+        "exclude": [{"os": "windows", "compiler": "gcc"}],
+        "include": [{"os": "linux", "arch": "arm64", "script": "echo inc $A"}, "junk", {"compiler": "icc"}],
+        "allow_failures": [{"compiler": "clang", "env": "A=2"}],
+    },
+    "script": "echo $A $G",
+}
+
+
+class ExpansionTests(unittest.TestCase):
+    def test_the_root_expands_minus_excludes_and_an_include_takes_each_keys_first_value(self) -> None:
+        """`matrix:` stands for `jobs:`; an include that is no mapping is skipped; allow_failures matches env lines."""
+        facts = _facts(EXPANDED)
+        jobs = [(job.name, dict(job.env), job.origin.at) for job in facts.of(CiJob)]
+        env = [{"G": "1", "A": "1"}, {"G": "1", "A": "2"}]
+        self.assertEqual(
+            jobs,
+            [
+                *(
+                    (f"{os}, {compiler}, A={n + 1}", env[n], ())
+                    for os, compiler in (("linux", "gcc"), ("linux", "clang"), ("windows", "clang"))
+                    for n in (0, 1)
+                ),
+                ("linux, arm64, gcc, A=1", env[0], ("matrix", "include", 0)),
+                ("linux, icc, A=1", env[0], ("matrix", "include", 2)),
+            ],
+        )
+        allowed = "allowed to fail (jobs.allow_failures)"
+        advice = [found.advisory for found in facts.of(Command)]
+        self.assertEqual(advice, ["", "", "", allowed, "", allowed, "", ""])
+        self.assertEqual(argvs(facts)[6], ("echo", "inc", "1"))
+
+    def test_only_includes_build_unless_the_root_expands(self) -> None:
+        """No expansion key at the root: the includes are the jobs; a root `env:` line makes a root job too."""
+        alone = _facts({"language": "cpp", "jobs": {"include": [{"script": "echo only"}]}, "script": "echo root"})
+        self.assertEqual([job.origin.at for job in alone.of(CiJob)], [("jobs", "include", 0)])
+        with_env = _facts({"language": "cpp", "env": "B=3", "jobs": {"include": [{"script": "echo b $B"}]}})
+        self.assertEqual([dict(job.env) for job in with_env.of(CiJob)], [{"B": "3"}, {"B": "3"}])
+        self.assertEqual(argvs(with_env), [("echo", "b", "3")])
+
+    def test_global_env_lines_make_no_jobs_and_env_matrix_is_the_old_spelling_of_env_jobs(self) -> None:
+        def jobs(env: object) -> list[tuple[str, dict[str, str]]]:
+            return [
+                (job.name, dict(job.env)) for job in _facts({"language": "cpp", "env": env, "script": "echo"}).of(CiJob)
+            ]
+
+        self.assertEqual(jobs({"global": ["G=1"]}), [("linux", {"G": "1"})])
+        legacy = jobs({"global": ["G=1"], "matrix": ["M=1", "M=2"]})
+        self.assertEqual(legacy, [("M=1", {"G": "1", "M": "1"}), ("M=2", {"G": "1", "M": "2"})])

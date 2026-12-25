@@ -41,11 +41,13 @@ from project_validator.platforms import (
     RUNNER_DEFAULT_COMPILERS,
     detect_compilers,
     detect_ecosystems,
+    detect_fortran_compilers,
     detect_operating_systems,
     detect_toolchains,
     pinned_versions,
 )
 from project_validator.text import Pattern
+from project_validator.yaml_support import scalar, turned_off
 
 # Reads another configuration file of the project (a reusable workflow, an include), or None.
 type Load = Callable[[str], object | None]
@@ -161,10 +163,10 @@ def _job_with_compilers(
     toolchains: frozenset[Toolchain],
     ecosystems: frozenset[str],
     *,
-    heuristic: bool = False,
-    compiled: bool = True,
+    heuristic: bool,
+    compiled: bool,
+    fortran: Iterable[str] = (),
 ) -> Job:
-    found = frozenset(configurations)
     # The runner's default compiler applies to compiling ecosystems, or to unrecognised ones in a compiling project.
     compiling = bool(ecosystems & COMPILING_ECOSYSTEMS) or (not ecosystems and compiled)
     default = None if compilers or not compiling else RUNNER_DEFAULT_COMPILERS.get(os)
@@ -174,7 +176,8 @@ def _job_with_compilers(
         name=name,
         os=os,
         compilers=frozenset(compilers) if default is None else frozenset({default}),
-        configurations=found,
+        fortran_compilers=frozenset(fortran),
+        configurations=frozenset(configurations),
         toolchains=toolchains,
         ecosystems=ecosystems,
         services=frozenset(job.services),
@@ -185,7 +188,7 @@ def _job_with_compilers(
 
 def _enables(value: str) -> bool:
     """Whether an action input's value is known and switches something on (`vcvarsall: false` does not)."""
-    return "${{" not in value and value.strip().lower() not in ("", "false", "off", "no", "0")
+    return "${{" not in value and not turned_off(value)
 
 
 def _evidence(job: CiJob, facts: Iterable[Command | ActionStep]) -> str:
@@ -266,7 +269,7 @@ def _job(
     project: Project,
     pinned: Mapping[str, str],
     *,
-    compiled: bool = True,
+    compiled: bool,
 ) -> Job:
     """A job as the checks see it. A parsed job's compilers and toolchains come from its matrix, then its commands; a
     heuristic job's from the whole file."""
@@ -274,6 +277,7 @@ def _job(
     evidence = _evidence(job, facts)
     texts = (project.read_text(job.origin.path),) if job.heuristic else (_matrix_text(job.matrix), evidence)
     compilers = next((found for text in texts if (found := detect_compilers(text))), [])
+    fortran = next((found for text in texts if (found := detect_fortran_compilers(text))), [])
     run = tuple(resolved(command) for command in commands)
     return _job_with_compilers(
         job,
@@ -287,6 +291,7 @@ def _job(
         detect_ecosystems(texts, run),
         heuristic=job.heuristic,
         compiled=compiled,
+        fortran=fortran,
     )
 
 
@@ -388,7 +393,7 @@ def strings(value: object) -> dict[str, str]:
     """A YAML mapping of scalars (an `env:` or `with:` block) as strings; empty for anything else."""
     if not isinstance(value, Mapping):
         return {}
-    return {str(key): str(item).lower() if isinstance(item, bool) else str(item) for key, item in value.items()}
+    return {str(key): scalar(item) for key, item in value.items()}
 
 
 _JOBS = "the jobs and commands"
@@ -453,9 +458,9 @@ def _heuristic_facts(ci_file: CiFile, text: str, reason: str) -> Iterator[Fact]:
 
 def _outside_trigger(provider: str) -> str:
     """What a provider whose triggers are set outside the repository needs to run a command before merge, else ""
-    (`policy/ci_setup.toml [trigger]`, rule 5)."""
-    trigger = policy_tables.load("ci_setup")["trigger"].get(provider, "")
-    if not trigger.startswith("outside"):
+    (`policy/ci_setup.toml [trigger]`, docs/rules.md section 5)."""
+    trigger = policy_tables.load("ci_setup")["trigger"].get(provider)
+    if trigger is None or not trigger.startswith("outside"):
         return ""
     return f"the {provider} trigger set outside the repository runs it before merge"
 

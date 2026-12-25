@@ -34,6 +34,31 @@ def _suppressions(files: Mapping[str, str]) -> dict[tuple[str, str], tuple[int, 
     return {(fact.origin.path, fact.tool): (fact.count, fact.justified, fact.blanket) for fact in found}
 
 
+class CommandLineChecksTests(unittest.TestCase):
+    """Checks a clang-tidy command line turns off are turned off, as a .clang-tidy's are (upstream #792)."""
+
+    def test_checks_turned_off_on_the_command_line(self) -> None:
+        files = {"main.cpp": "int main() {}\n", **github_job("x", "clang-tidy -checks='*,-bugprone-*' main.cpp")}
+        self.assertEqual(_disabled(files), [("clang-tidy", "bugprone-*", KEY, GLOBAL, False)])
+        config = github_job("x", "clang-tidy --config='{Checks: \"-*,cert-*,-cert-err58-cpp\"}' main.cpp")
+        self.assertEqual([found[1] for found in _disabled({"main.cpp": "", **config})], ["cert-err58-cpp"])
+
+    def _checks(self, line: str) -> list[str]:
+        return [found[1] for found in _disabled({"main.cpp": "", **github_job("x", line)})]
+
+    def test_the_long_option_and_only_options_before_the_compiler_s(self) -> None:
+        self.assertEqual(self._checks("clang-tidy --checks='*,-bugprone-*' main.cpp"), ["bugprone-*"])
+        self.assertEqual(self._checks("clang-tidy -checks='*,-bugprone-*' main.cpp -- -checks=-cert-*"), ["bugprone-*"])
+
+    def test_checks_on_the_command_line_are_added_to_a_config_s(self) -> None:
+        config = "clang-tidy --config='{Checks: \"-*,cert-*,-cert-err58-cpp\"}' -checks=-cert-dcl21-cpp main.cpp"
+        self.assertEqual(self._checks(config), ["cert-err58-cpp", "cert-dcl21-cpp"])
+        # A config's `-*` turns off nothing the command line turns back on.
+        for config in ('{Checks: "-*"}', '{CheckOptions: {a.B: 1}, Checks: "-*"}'):
+            with self.subTest(config=config):
+                self.assertEqual(self._checks(f"clang-tidy --config='{config}' -checks=cert-* main.cpp"), [])
+
+
 class DisabledTests(unittest.TestCase):
     def test_clang_tidy_checks_turned_off(self) -> None:
         files = {
@@ -47,11 +72,21 @@ class DisabledTests(unittest.TestCase):
                 ("clang-tidy", "readability-magic-numbers", STYLISTIC, GLOBAL, False),
             ],
         )
+        everything = {**files, ".clang-tidy": "Checks: 'bugprone-*,-*'\n"}
+        self.assertEqual(_disabled(everything), [("clang-tidy", "*", BLANKET, GLOBAL, False)])
+        # `-*` followed only by checks turned off turns off everything.
+        nothing_on = {**files, ".clang-tidy": "Checks: '-*,-bugprone-x'\n"}
+        self.assertEqual(_disabled(nothing_on)[0], ("clang-tidy", "*", BLANKET, GLOBAL, False))
+
+    def test_clang_tidy_checks_against_memory_bugs_are_key(self) -> None:
         memory = "-cppcoreguidelines-pro-bounds-pointer-arithmetic,-cppcoreguidelines-pro-type-reinterpret-cast"
         memory += ",-cppcoreguidelines-pro-type-union-access,-hicpp-no-array-decay,-hicpp-signed-bitwise"
         memory += ",-cppcoreguidelines-pro-type-vararg"
         self.assertEqual(
-            [(found[1], found[2]) for found in _disabled({**files, ".clang-tidy": f"Checks: '*,{memory}'\n"})],
+            [
+                (found[1], found[2])
+                for found in _disabled({"main.cpp": "int main() {}\n", ".clang-tidy": f"Checks: '*,{memory}'\n"})
+            ],
             [
                 ("cppcoreguidelines-pro-bounds-pointer-arithmetic", KEY),  # the checks against memory bugs
                 ("cppcoreguidelines-pro-type-reinterpret-cast", KEY),
@@ -61,8 +96,10 @@ class DisabledTests(unittest.TestCase):
                 ("cppcoreguidelines-pro-type-vararg", STYLISTIC),
             ],
         )
-        everything = {**files, ".clang-tidy": "Checks: 'bugprone-*,-*'\n"}
-        self.assertEqual(_disabled(everything), [("clang-tidy", "*", BLANKET, GLOBAL, False)])
+
+    def test_a_nested_clang_tidy_turns_checks_off_for_every_file_below_it(self) -> None:
+        found = project_facts({"src/a.cpp": "", "src/.clang-tidy": "Checks: '*,-cert-*'\n"}).of(Disabled)
+        self.assertEqual([(fact.diagnostic, fact.scope, fact.glob) for fact in found], [("cert-*", FILE, "**")])
 
     def test_clang_tidys_checks_against_undefined_behaviour_say_what_they_guard_against(self) -> None:
         checks = (
@@ -243,6 +280,20 @@ class DisabledTests(unittest.TestCase):
         files = {"main.go": "", **github_job("ubuntu-latest", 'go build -ldflags "-s -w" .', "grep -w main main.go")}
         self.assertEqual(_disabled(files), [])
 
+    def test_a_compiler_given_by_a_variable_is_read_with_its_value(self) -> None:
+        """`$CC -w` with `CC=gcc` turns warnings off (#843)."""
+        files = {"main.c": "", **github_job("ubuntu-latest", "echo start", "CC=gcc\n$CC -w main.c")}
+        self.assertEqual(_disabled(files), [("compiler", "-w", BLANKET, GLOBAL, False)])
+        [found] = project_facts(files).of(Disabled)
+        self.assertEqual(found.origin.path, ".github/workflows/ci.yml")
+
+    def test_every_spelling_of_all_warnings_off(self) -> None:
+        """MSVC's `-W0` as well as `/W0`, `/w` and `-w`: one policy list with flags.py (#862)."""
+        for word in ("-w", "-W0", "/w", "/W0"):
+            with self.subTest(word=word):
+                files = {"main.c": "", **github_job("windows-latest", f"cl {word} main.c")}
+                self.assertEqual(_disabled(files), [("compiler", word, BLANKET, GLOBAL, False)])
+
     def test_compiler_warnings_turned_off_on_a_command_line(self) -> None:
         files = {
             "main.c": "",
@@ -324,6 +375,20 @@ class SuppressionTests(unittest.TestCase):
         found = {(fact.origin.path, fact.tool): fact.found for fact in project_facts(files).of(Suppressions)}
         said = [(each.rules, each.justified) for each in found["lib.cpp", "compiler"]]
         self.assertEqual(said, [(("4723",), False), (("4244", "4267"), True)])
+
+    def test_csharp_pragmas_kotlin_suppress_and_rust_cfg_attr_allow_name_their_rules(self) -> None:
+        """C#'s `#pragma warning disable`, Kotlin's `@Suppress` and Rust's `#[cfg_attr(…, allow(…))]` (#821)."""
+        files = {
+            "src/A.cs": "#pragma warning disable CS0168, CS0219 // generated\n#pragma warning disable\nclass A {}\n",
+            "src/A.kt": '@file:Suppress("MagicNumber")\n@Suppress("UNUSED_VARIABLE") // kept for the API\nfun f() {}\n',
+            "src/lib.rs": "#[cfg_attr(not(test), allow(clippy::unwrap_used))]\nfn f() {}\n",
+            "Cargo.toml": '[package]\nname = "a"\n',
+        }
+        found = {(fact.origin.path, fact.tool): fact.found for fact in project_facts(files).of(Suppressions)}
+        said = {key: [(each.rules, each.justified) for each in value] for key, value in found.items()}
+        self.assertEqual(said[("src/A.cs", "compiler")], [(("CS0168", "CS0219"), True), ((), False)])
+        self.assertEqual(said[("src/A.kt", "detekt")], [(("MagicNumber",), False), (("UNUSED_VARIABLE",), True)])
+        self.assertEqual(said[("src/lib.rs", "clippy")], [(("unwrap_used",), False)])
 
     def test_a_tool_the_policy_does_not_classify_finds_bugs_with_every_rule(self) -> None:
         files = {"src/A.java": '@SuppressWarnings("unused")\nclass A {}\n', "pom.xml": "<project/>\n"}

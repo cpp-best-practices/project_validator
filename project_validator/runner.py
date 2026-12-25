@@ -6,7 +6,6 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
-from project_validator.ci.local_checks import ENTRY_LEVEL
 from project_validator.core import Check, Context, ExtractionError, Placed, Progress, Result, Status
 from project_validator.hints import fitted
 
@@ -46,14 +45,6 @@ def _skipped(selected: Check, context: Context) -> Result | None:
     return Result.skipped(f"not applicable to {found}")
 
 
-def _entry_level(result: Result) -> Result:
-    """A CI-only check's result when the pipeline is local checks: a failure becomes a warning (upstream #384)."""
-    if result.status is not Status.FAIL:
-        return result
-    places = tuple(replace(place, result=_entry_level(place.result)) for place in result.places)
-    return replace(result, status=Status.WARN, details=(*result.details, ENTRY_LEVEL), places=places)
-
-
 def run_check(selected: Check, context: Context) -> Result:
     """The check's result; an error if it raises or its facts could not be extracted (`Context.extraction_error`)."""
     try:
@@ -63,16 +54,16 @@ def run_check(selected: Check, context: Context) -> Result:
         if isinstance(result, Result):
             result = fitted(result, context)
     except ExtractionError as error:
-        return Result(status=Status.ERROR, message=f"not judged: {error}")
+        return Result(status=Status.UNKNOWN, message=f"not judged: {error}")
     except Exception as error:  # noqa: BLE001 - any failure inside a check is reported, never propagated
-        return Result(status=Status.ERROR, message=f"check raised {type(error).__name__}: {error}")
+        return Result(status=Status.UNKNOWN, message=f"check raised {type(error).__name__}: {error}")
     if not isinstance(result, Result):
-        return Result(status=Status.ERROR, message=f"check returned {type(result).__name__} instead of a Result")
-    return _entry_level(result) if selected.ci_only and context.local_pipeline else result
+        return Result(status=Status.UNKNOWN, message=f"check returned {type(result).__name__} instead of a Result")
+    return result
 
 
 def _unknown(result: Result) -> bool:
-    return result.status is Status.ERROR or any(place.result.status is Status.ERROR for place in result.places)
+    return result.status is Status.UNKNOWN or any(place.result.status is Status.UNKNOWN for place in result.places)
 
 
 def _where(place: Placed) -> tuple[str, str, tuple[str, ...]]:
@@ -84,11 +75,11 @@ def _floored(result: Result, known: Result) -> Result:
     fills = {_where(place): place.result.fill for place in known.places}
     places = tuple(
         replace(place, result=replace(place.result, floor=fills.get(_where(place), 0.0)))
-        if place.result.status is Status.ERROR
+        if place.result.status is Status.UNKNOWN
         else place
         for place in result.places
     )
-    return replace(result, places=places, floor=known.fill if result.status is Status.ERROR else 0.0)
+    return replace(result, places=places, floor=known.fill if result.status is Status.UNKNOWN else 0.0)
 
 
 def run_checks(selected: Iterable[Check], context: Context) -> list[Report]:
@@ -109,6 +100,26 @@ def run_checks(selected: Iterable[Check], context: Context) -> list[Report]:
     return reports
 
 
+# What a report judged only on auxiliary code is left with under `--require-tier core`: it does not apply.
+_NONE = Result(status=Status.SKIP, message="")
+
+
+def product_only(reports: Iterable[Report]) -> list[Report]:
+    """`reports` judged on product code alone (`--require-tier core`, #934): each without its auxiliary places, its
+    status and causes the worst of the rest's; one judged only on auxiliary code does not apply."""
+    kept: list[Report] = []
+    for report in reports:
+        places = report.result.places
+        product = tuple(place for place in places if not place.auxiliary)
+        if len(product) == len(places):
+            kept.append(report)
+            continue
+        worst = max((place.result for place in product), key=lambda found: found.status.severity, default=_NONE)
+        result = replace(report.result, status=worst.status, causes=worst.causes, places=product)
+        kept.append(replace(report, result=result))
+    return kept
+
+
 def succeeded(reports: Iterable[Report], *, strict: bool = False) -> bool:
-    failing = {Status.FAIL, Status.ERROR} | ({Status.WARN} if strict else set())
+    failing = {Status.FAIL, Status.UNKNOWN} | ({Status.WARN} if strict else set())
     return all(report.result.status not in failing for report in reports)

@@ -90,7 +90,9 @@
             "committed": [
               "coverage/"
             ],
+            "inside": 1,
             "language": "TypeScript",
+            "tracked": 3,
             "unit": "."
           }
         ]
@@ -869,6 +871,13 @@
                 },
                 "needs_definition": true,
                 "required": false
+              },
+              "a type test runner": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": true,
+                "required": false
               }
             },
             "language": "TypeScript",
@@ -956,6 +965,7 @@
                   "eslint --max-warnings 0",
                   "biome ci",
                   "deno lint",
+                  "standard",
                   "oxlint --deny-warnings",
                   "lab -L"
                 ]
@@ -1218,14 +1228,6 @@
         "consider running eslint, xo, oxlint, deno lint or biome lint in CI"
       ],
       "message": "no static analyzer runs",
-      "status": "FAIL"
-    },
-    "status-badges": {
-      "details": [
-        "add a CI status badge, e.g. ![ci](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)",
-        "add a quality badge: coverage (Codecov, Coveralls) or analysis (SonarCloud, Codacy, OpenSSF Scorecard)"
-      ],
-      "message": "no README",
       "status": "FAIL"
     },
     "tests-run": {

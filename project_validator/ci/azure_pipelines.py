@@ -23,6 +23,7 @@ from dataclasses import dataclass, replace
 from project_validator import yaml_support
 from project_validator.ci import CiProvider, Load, strings
 from project_validator.ci.azure_expressions import Unevaluated, expand
+from project_validator.ci.merge_timing import named_branches, timing
 from project_validator.facts import CiJob, Fact, Origin, Unknown
 from project_validator.facts.exit_status import POSIX as POSIX_SHELL
 from project_validator.facts.exit_status import Shell
@@ -33,6 +34,7 @@ from project_validator.includes import Chain, Refused, follow
 from project_validator.limits import AZURE_TEMPLATES
 from project_validator.platforms import detect_operating_systems
 from project_validator.text import pattern
+from project_validator.yaml_support import items
 
 type _Path = tuple[str | int, ...]
 
@@ -47,15 +49,11 @@ _TOOLCHAIN_TASKS = {
 }
 
 
-def _list(value: object) -> list[object]:
-    return value if isinstance(value, list) else []
-
-
 def _variables(value: object) -> dict[str, str]:
     """Variables from a mapping or a list of `name:`/`value:` entries (`group:` and `template:` entries are unread)."""
     if isinstance(value, Mapping):
         return strings(value)
-    entries = (entry for entry in _list(value) if isinstance(entry, Mapping) and "name" in entry)
+    entries = (entry for entry in items(value) if isinstance(entry, Mapping) and "name" in entry)
     return {str(entry["name"]): str(entry.get("value", "")) for entry in entries}
 
 
@@ -199,7 +197,7 @@ def _task_facts(job: _Job, step: Mapping[str, object], at: _Path) -> Iterator[Fa
 
 
 def _steps_facts(job: _Job, steps: object, at: _Path) -> Iterator[Fact]:
-    for index, step in enumerate(_list(steps)):
+    for index, step in enumerate(items(steps)):
         if not isinstance(step, Mapping):
             continue
         place = (*at, index)
@@ -220,9 +218,9 @@ def _steps_facts(job: _Job, steps: object, at: _Path) -> Iterator[Fact]:
 def _toolchains(steps: object, variables: Mapping[str, str]) -> dict[str, str]:
     """The toolchain versions the job's tasks set up, renamed for the profiles, per step (a job may set up two)."""
     found: dict[str, str] = {}
-    for index, step in enumerate(_list(steps)):
+    for index, step in enumerate(items(steps)):
         if isinstance(step, Mapping) and isinstance(step.get("task"), str):
-            name = str(step["task"]).partition("@")[0].lower()
+            name = str(step["task"]).partition("@")[0].lower()  # pragma: no mutate (one "@", before the version)
             if name in _TOOLCHAIN_TASKS and isinstance(inputs := step.get("inputs"), Mapping):
                 key, named = _TOOLCHAIN_TASKS[name]
                 if key in inputs:
@@ -324,12 +322,12 @@ def _defaults(declared: object) -> dict[str, object]:
     """A template's parameter defaults, from a list of `name:`/`default:` entries or a mapping."""
     if isinstance(declared, Mapping):
         return {str(name): default for name, default in declared.items()}
-    entries = (entry for entry in _list(declared) if isinstance(entry, Mapping) and "name" in entry)
+    entries = (entry for entry in items(declared) if isinstance(entry, Mapping) and "name" in entry)
     return {str(entry["name"]): entry.get("default") for entry in entries}
 
 
 def _jobs_facts(context: _Context, jobs: object, at: _Path) -> Iterator[Fact]:
-    for index, job in enumerate(_list(jobs)):
+    for index, job in enumerate(items(jobs)):
         if not isinstance(job, Mapping):
             continue
         if isinstance(job.get("template"), str):
@@ -339,7 +337,7 @@ def _jobs_facts(context: _Context, jobs: object, at: _Path) -> Iterator[Fact]:
 
 
 def _stages_facts(context: _Context, stages: object) -> Iterator[Fact]:
-    for index, stage in enumerate(_list(stages)):
+    for index, stage in enumerate(items(stages)):
         if not isinstance(stage, Mapping):
             continue
         if isinstance(stage.get("template"), str):
@@ -376,7 +374,31 @@ def pipeline_facts(path: str, document: object, load: Load) -> Iterator[Fact]:
         return
     context = _Context(reader=_Reader(load, Chain.start(path)), variables={}, pool=None, prefix="")
     yield from _repositories(path, document)
-    yield from _document_facts(context, document)
+    yield from advised(_document_facts(context, document), _timing(document))
+
+
+def _trigger_branches(trigger: object) -> list[str] | None:
+    """The branches a CI trigger includes (None: every branch), [] for `none`."""
+    if trigger is None:
+        return None
+    if trigger == "none" or trigger is False:
+        return []
+    if isinstance(trigger, list):
+        return [str(branch) for branch in trigger]
+    branches = trigger.get("branches") if isinstance(trigger, Mapping) else None
+    included = branches.get("include") if isinstance(branches, Mapping) else None
+    return [str(branch) for branch in included] if isinstance(included, list) else None
+
+
+def _timing(document: Mapping[str, object]) -> str:
+    """When the pipeline runs (#806): a pull request runs it unless `pr: none`, a push to the change's branch unless
+    the CI trigger names branches; after merge, a push to them, or its `schedules`."""
+    branches = _trigger_branches(document.get("trigger"))
+    pushed = None if branches is None else [branch.removeprefix("refs/heads/") for branch in branches]
+    return timing(
+        (document.get("pr") not in ("none", False), pushed is None or (bool(pushed) and not named_branches(pushed))),
+        (("push", bool(pushed)), ("schedule", bool(document.get("schedules")))),
+    )
 
 
 def _repositories(path: str, document: Mapping[str, object]) -> Iterator[Fact]:

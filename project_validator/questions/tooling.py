@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, fields, replace
-from pathlib import PurePosixPath
 from typing import Any, TypedDict
 
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import selectors
 from project_validator.facts.local import LOCAL
+from project_validator.facts.paths import directory_of
 from project_validator.facts.roles import role
 from project_validator.facts.scopes import Place, applied
 from project_validator.facts.structure import Unit, tests_unit
@@ -29,6 +29,7 @@ from project_validator.questions import (
     runs_of,
     unapplied,
     unknowns_for,
+    unsettled_by,
 )
 from project_validator.questions.reach import PATHED, Reach, reach
 
@@ -78,6 +79,8 @@ class ToolAnswer:
     unknowns: tuple[str, ...] = ()
     # Unknowns that may hide a known tool's definition (unread settings).
     unknown_definitions: tuple[str, ...] = ()
+    # Unread settings of the tools providing the level, when each has some (`UnreadSettings`).
+    unsettled: tuple[str, ...] = ()
     # Tools CI runs only where they cannot fail the pipeline, with why.
     advisory: tuple[tuple[str, str], ...] = ()
     # How much of the unit's product code those tools' runs reach, when not all (upstream #760).
@@ -102,6 +105,9 @@ class ToolAnswer:
     # Tests question only: native modules tested from their host language, when the unit has no tests of its own
     # language (see `project_validator.facts.testing.TestedThrough`).
     through: tuple[str, ...] = ()
+
+    def unread_settings(self) -> tuple[str, ...]:
+        return self.unsettled
 
     def providing(self, level: str | None = None) -> tuple[str, ...]:
         """The tools CI runs that provide `level` (default: the answer's)."""
@@ -186,7 +192,7 @@ def _relevant(path: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], *,
     """Whether a definition file applies to code in `unit`: one at or above the unit applies to all of it; one inside
     it (not in a nested unit) to part of it, unless that part is vendored or auxiliary code the answer is not about
     (fixtures, and examples for `configuration` files: see `Selectors.apart`)."""
-    directory = str(PurePosixPath(path).parent)
+    directory = directory_of(path)
     if within(unit, directory):
         return True
     named = selectors(facts).apart(path, unit if configuration else None)
@@ -301,9 +307,12 @@ def _applies(aspect: str, facts: Facts, unit: str, auxiliary: tuple[str, ...]) -
     return applies
 
 
-def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, at: Place, auxiliary: tuple[str, ...]) -> _Defined:
+def _defined(
+    aspect: str, known: tuple[Tool, ...], facts: Facts, at: Place, auxiliary: tuple[str, ...], runs: tuple[Ran, ...]
+) -> _Defined:
     """Each known tool defined in files that apply to the unit (`at`), with those files: by their paths, and those the
-    build scopes where it applies them (docs/rules.md section 4)."""
+    build scopes where it applies them (docs/reading.md); not one whose definitions count only where it runs
+    (`Definition.own_runs`), when none of `runs` is its."""
     applies = _applies(aspect, facts, at[1], auxiliary)
 
     def kept(tool: Tool) -> tuple[str, ...]:
@@ -312,7 +321,10 @@ def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, at: Place, auxi
         paths = (path for path in tool.defined(aspect, facts) if applies(tool, path))
         return applied(paths, lambda path: scope(path, facts), at, facts)
 
-    found = ((tool.name, kept(tool)) for tool in known)
+    ran = {found.name for found in runs}
+    alone = {tool.name for tool in known if (definition := tool.definitions.get(aspect)) and definition.own_runs}
+    counted = (tool for tool in known if tool.name not in alone or tool.name in ran)
+    found = ((tool.name, kept(tool)) for tool in counted)
     return tuple((name, paths) for name, paths in found if paths)
 
 
@@ -372,17 +384,32 @@ def tool_answer(
         runs=(runs := _runs((aspect, level), language, unit, facts, auxiliary)),
         answer=_verdict(level, runs, unknowns := unknowns_for(known, facts, language=language)),
         **_reaches(aspect, level, language, unit, facts, auxiliary),
-        defined=(defined := _defined(aspect, known, facts, (language, unit), auxiliary)),
+        defined=(defined := _defined(aspect, known, facts, (language, unit), auxiliary, runs)),
         lent_by=lending_units(defined, facts, unit),
         placeholders=_placeholders(aspect, known, facts, unit, auxiliary),
         known=tuple(_known(tool, aspect) for tool in known),
         unknowns=unknowns,
-        unknown_definitions=unknowns_for(known, facts, hiding=("settings",), language=language),
+        **_settings_unread(known, facts, language, {ran.name for ran in runs if level in ran.levels}),
         advisory=(advisory := _advisory((aspect, level), language, unit, facts, auxiliary, runs)),
         advisory_reach=_advised_reach((aspect, level), language, unit, facts, auxiliary, advisory),
         inert=inert_runs(known, language, facts, _really_run(aspect, language, unit, facts, auxiliary, runs)),
         unapplied=unapplied(aspect, language, unit, facts, auxiliary=auxiliary),
     )
+
+
+class _SettingsUnread(TypedDict):
+    """An answer's fields for the settings not read: of any known tool, and those of the runs its answer rests on."""
+
+    unknown_definitions: tuple[str, ...]
+    unsettled: tuple[str, ...]
+
+
+def _settings_unread(known: tuple[Tool, ...], facts: Facts, language: str, ran: set[str]) -> _SettingsUnread:
+    """The settings of the `known` tools not read, and those of the tools `ran` names (see `unsettled_by`)."""
+    return {
+        "unknown_definitions": unknowns_for(known, facts, hiding=("settings",), language=language),
+        "unsettled": unsettled_by(ran, known, facts),
+    }
 
 
 class _Reaches(TypedDict):

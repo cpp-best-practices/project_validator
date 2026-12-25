@@ -13,7 +13,7 @@ from project_validator.build_systems.cmake.settled import Build, job_definitions
 from project_validator.facts import ActionStep, Command, Facts, Setting, resolved
 from project_validator.facts.arguments import option_values, starts_with
 from project_validator.facts.conditions import OTHER
-from project_validator.facts.expansion import Action
+from project_validator.facts.expansion import Action, fixed_runs
 from project_validator.facts.fuzzing import FUZZ, LIBFUZZER_OPTION, RUNS, property_kinds
 from project_validator.facts.jobs import Job
 from project_validator.facts.testing import TestFile
@@ -31,7 +31,7 @@ FUZZING_RUNNERS = {
 # Their actions are known (upstream #478) and run no command another check reads: they build or run fuzzers in their
 # own image. Each run_fuzzers step counts as a fuzzing run.
 FUZZING_ACTIONS = tuple(
-    Action(name=f"{actions}/{step}", runs=lambda _inputs: ())
+    Action(name=f"{actions}/{step}", runs=fixed_runs())
     for actions in ("google/clusterfuzzlite/actions", "google/oss-fuzz/infra/cifuzz/actions")
     for step in ("build_fuzzers", "run_fuzzers")
 )
@@ -188,11 +188,6 @@ def _other(facts: Facts, unit: str, language: str) -> tuple[OtherRun, ...]:
     )
     ctest = _ctest_fuzz_tests(facts, unit) if language in CMAKE_LANGUAGES else ()
     return tuple({run.name: run for run in (*found, *ctest)}.values())
-
-
-def _other_runs(facts: Facts, unit: str, language: str) -> tuple[str, ...]:
-    """The names of the fuzzer runs that are not tools (see `_other`)."""
-    return tuple(run.name for run in _other(facts, unit, language))
 
 
 def _property_files(language: str, facts: Facts, unit: str) -> tuple[str, ...]:

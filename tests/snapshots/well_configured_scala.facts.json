@@ -127,8 +127,7 @@
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
-      "primary": [],
-      "stray": []
+      "primary": []
     },
     {
       "build_systems": [
@@ -1673,6 +1672,7 @@
       "ecosystems": [
         "JSON Schema"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -1690,6 +1690,7 @@
         "JVM",
         "Scala"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Job",
@@ -1716,6 +1717,7 @@
         "JVM",
         "Scala"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Job",
@@ -1742,6 +1744,7 @@
         "JVM",
         "Scala"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Job",
@@ -1768,6 +1771,7 @@
         "JVM",
         "Scala"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Job",
@@ -1794,6 +1798,7 @@
         "JVM",
         "Scala"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Job",
@@ -1820,6 +1825,7 @@
         "JVM",
         "Scala"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Job",
@@ -1843,6 +1849,7 @@
       "configurations": [],
       "default_compiler": false,
       "ecosystems": [],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:scan",
       "kind": "Job",
@@ -1857,6 +1864,7 @@
       "configurations": [],
       "default_compiler": false,
       "ecosystems": [],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Job",
@@ -1873,6 +1881,7 @@
       "ecosystems": [
         "Python"
       ],
+      "fortran_compilers": [],
       "heuristic": false,
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Job",
@@ -1904,6 +1913,7 @@
       "on": [],
       "only": null,
       "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "switched_off": "",
       "updater": "Dependabot"
     },
     {
@@ -1992,6 +2002,27 @@
     {
       "kind": "ConfigurationFile",
       "origin": "build.sbt",
+      "reader": "scoverage"
+    },
+    {
+      "heuristic": true,
+      "key": "coverageMinimumBranchTotal",
+      "kind": "Setting",
+      "origin": "build.sbt:coverageMinimumBranchTotal",
+      "tool": "scoverage",
+      "value": "90"
+    },
+    {
+      "heuristic": true,
+      "key": "coverageFailOnMinimum",
+      "kind": "Setting",
+      "origin": "build.sbt:coverageFailOnMinimum",
+      "tool": "scoverage",
+      "value": true
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "build.sbt",
       "reader": "Scala compiler options"
     },
     {
@@ -2052,6 +2083,11 @@
     {
       "kind": "ConfigurationFile",
       "origin": "project/plugins.sbt",
+      "reader": "scoverage"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "project/plugins.sbt",
       "reader": "Scala compiler options"
     },
     {
@@ -2157,7 +2193,7 @@
     {
       "advisory": "",
       "excluded": [],
-      "heuristic": false,
+      "heuristic": true,
       "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "ToolRun",
@@ -2169,6 +2205,7 @@
       "paths": [],
       "provides": {
         "coverage": [
+          "branch gated",
           "branch reported",
           "branch",
           "statement reported",
@@ -2176,7 +2213,9 @@
         ]
       },
       "reached": null,
-      "read": [],
+      "read": [
+        "build.sbt"
+      ],
       "scope": [
         "."
       ],
@@ -2310,7 +2349,7 @@
     {
       "advisory": "",
       "excluded": [],
-      "heuristic": false,
+      "heuristic": true,
       "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "ToolRun",
@@ -2322,6 +2361,7 @@
       "paths": [],
       "provides": {
         "coverage": [
+          "branch gated",
           "branch reported",
           "branch",
           "statement reported",
@@ -2329,7 +2369,9 @@
         ]
       },
       "reached": null,
-      "read": [],
+      "read": [
+        "build.sbt"
+      ],
       "scope": [
         "."
       ],
@@ -2463,7 +2505,7 @@
     {
       "advisory": "",
       "excluded": [],
-      "heuristic": false,
+      "heuristic": true,
       "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "ToolRun",
@@ -2475,6 +2517,7 @@
       "paths": [],
       "provides": {
         "coverage": [
+          "branch gated",
           "branch reported",
           "branch",
           "statement reported",
@@ -2482,7 +2525,9 @@
         ]
       },
       "reached": null,
-      "read": [],
+      "read": [
+        "build.sbt"
+      ],
       "scope": [
         "."
       ],
@@ -2616,7 +2661,7 @@
     {
       "advisory": "",
       "excluded": [],
-      "heuristic": false,
+      "heuristic": true,
       "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "ToolRun",
@@ -2628,6 +2673,7 @@
       "paths": [],
       "provides": {
         "coverage": [
+          "branch gated",
           "branch reported",
           "branch",
           "statement reported",
@@ -2635,7 +2681,9 @@
         ]
       },
       "reached": null,
-      "read": [],
+      "read": [
+        "build.sbt"
+      ],
       "scope": [
         "."
       ],
@@ -2769,7 +2817,7 @@
     {
       "advisory": "",
       "excluded": [],
-      "heuristic": false,
+      "heuristic": true,
       "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "ToolRun",
@@ -2781,6 +2829,7 @@
       "paths": [],
       "provides": {
         "coverage": [
+          "branch gated",
           "branch reported",
           "branch",
           "statement reported",
@@ -2788,7 +2837,9 @@
         ]
       },
       "reached": null,
-      "read": [],
+      "read": [
+        "build.sbt"
+      ],
       "scope": [
         "."
       ],
@@ -2922,7 +2973,7 @@
     {
       "advisory": "",
       "excluded": [],
-      "heuristic": false,
+      "heuristic": true,
       "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "ToolRun",
@@ -2934,6 +2985,7 @@
       "paths": [],
       "provides": {
         "coverage": [
+          "branch gated",
           "branch reported",
           "branch",
           "statement reported",
@@ -2941,7 +2993,9 @@
         ]
       },
       "reached": null,
-      "read": [],
+      "read": [
+        "build.sbt"
+      ],
       "scope": [
         "."
       ],

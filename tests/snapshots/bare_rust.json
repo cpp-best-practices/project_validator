@@ -90,7 +90,9 @@
             "committed": [
               "target/"
             ],
+            "inside": 1,
             "language": "Rust",
+            "tracked": 4,
             "unit": "."
           }
         ]
@@ -195,7 +197,8 @@
               "answer": "no",
               "gated": [],
               "gates": {
-                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines"
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines",
+                "cargo-tarpaulin": "cargo tarpaulin --fail-under"
               },
               "known": [
                 "cargo llvm-cov",
@@ -1141,14 +1144,6 @@
         "consider running cargo clippy in CI"
       ],
       "message": "no static analyzer runs",
-      "status": "FAIL"
-    },
-    "status-badges": {
-      "details": [
-        "add a CI status badge, e.g. ![ci](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)",
-        "add a quality badge: coverage (Codecov, Coveralls) or analysis (SonarCloud, Codacy, OpenSSF Scorecard)"
-      ],
-      "message": "no README",
       "status": "FAIL"
     },
     "tests-run": {

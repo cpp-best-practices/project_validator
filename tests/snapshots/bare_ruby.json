@@ -90,7 +90,9 @@
             "committed": [
               "pkg/"
             ],
+            "inside": 1,
             "language": "Ruby",
+            "tracked": 3,
             "unit": "."
           }
         ]
@@ -186,7 +188,9 @@
             "branch": {
               "answer": "no",
               "gated": [],
-              "gates": {},
+              "gates": {
+                "SimpleCov": "SimpleCov minimum_coverage branch: 80, with enable_coverage :branch"
+              },
               "known": [
                 "SimpleCov enable_coverage :branch"
               ],
@@ -198,7 +202,9 @@
             "line": {
               "answer": "no",
               "gated": [],
-              "gates": {},
+              "gates": {
+                "SimpleCov": "SimpleCov minimum_coverage 90"
+              },
               "known": [
                 "SimpleCov"
               ],
@@ -1101,14 +1107,6 @@
         "consider running rubocop, standardrb or reek in CI"
       ],
       "message": "no static analyzer runs",
-      "status": "FAIL"
-    },
-    "status-badges": {
-      "details": [
-        "add a CI status badge, e.g. ![ci](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)",
-        "add a quality badge: coverage (Codecov, Coveralls) or analysis (SonarCloud, Codacy, OpenSSF Scorecard)"
-      ],
-      "message": "no README",
       "status": "FAIL"
     },
     "tests-run": {

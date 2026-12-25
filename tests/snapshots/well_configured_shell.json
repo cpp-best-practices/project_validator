@@ -117,6 +117,19 @@
       "group": "You could also use",
       "subject": "commit message lint",
       "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+    },
+    {
+      "data": {
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
+      },
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -278,7 +291,9 @@
           {
             "answer": "impossible",
             "committed": [],
+            "inside": 0,
             "language": "PowerShell",
+            "tracked": 0,
             "unit": "."
           }
         ]
@@ -290,7 +305,9 @@
           {
             "answer": "impossible",
             "committed": [],
+            "inside": 0,
             "language": "Shell",
+            "tracked": 0,
             "unit": "."
           }
         ]
@@ -324,50 +341,12 @@
       {
         "auxiliary": {},
         "language": "PowerShell",
-        "units": [
-          {
-            "answer": "yes",
-            "compilers": [
-              {
-                "compiler": null,
-                "found": {
-                  "PSScriptAnalyzer": [
-                    "CI (.github/workflows/ci.yml)"
-                  ]
-                },
-                "missing": []
-              }
-            ],
-            "language": "PowerShell",
-            "practice": "compiler-warnings",
-            "unit": ".",
-            "unknowns": []
-          }
-        ]
+        "units": []
       },
       {
         "auxiliary": {},
         "language": "Shell",
-        "units": [
-          {
-            "answer": "yes",
-            "compilers": [
-              {
-                "compiler": null,
-                "found": {
-                  "shellcheck": [
-                    "CI (.github/workflows/ci.yml)"
-                  ]
-                },
-                "missing": []
-              }
-            ],
-            "language": "Shell",
-            "practice": "compiler-warnings",
-            "unit": ".",
-            "unknowns": []
-          }
-        ]
+        "units": []
       }
     ],
     "copy-paste-detection": [
@@ -1387,13 +1366,6 @@
                 },
                 "needs_definition": true,
                 "required": false
-              },
-              "zunit": {
-                "can": {
-                  "runs": "zunit"
-                },
-                "needs_definition": true,
-                "required": false
               }
             },
             "language": "Shell",
@@ -1565,9 +1537,7 @@
         "units": [
           {
             "answer": "yes",
-            "checked_by": [
-              "check-jsonschema"
-            ],
+            "checked_by": [],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1653,7 +1623,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: 5 YAML files parse, and CI checks them with check-jsonschema; File formats: 1 INI file parses",
+      "message": "Data: 5 YAML files parse, and CI reads them with GitHub Actions, check-jsonschema; File formats: 1 INI file parses",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1778,11 +1748,6 @@
     "static-analysis": {
       "details": [],
       "message": "PowerShell: PSScriptAnalyzer (PSScriptAnalyzerSettings.psd1) runs; Shell: shellcheck (.shellcheckrc) runs",
-      "status": "PASS"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
       "status": "PASS"
     },
     "tests-run": {

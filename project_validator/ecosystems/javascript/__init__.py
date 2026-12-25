@@ -32,7 +32,15 @@ from project_validator.ecosystems.model import (
 from project_validator.evidence import json_value
 from project_validator.facts import Command, Fact, Facts, Origin, Unknown, resolved
 from project_validator.facts.analysis import ANALYSIS
-from project_validator.facts.arguments import has_option, option_values, positional, program, starts_with
+from project_validator.facts.arguments import (
+    after_separator,
+    before_separator,
+    has_option,
+    option_values,
+    positional,
+    program,
+    starts_with,
+)
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.axes import versions_axis
 from project_validator.facts.coverage import Granularity, coverage_tool, gated_by, measured, reported
@@ -53,6 +61,7 @@ from project_validator.facts.history import package_version_reader
 from project_validator.facts.licenses import declared_license_reader
 from project_validator.facts.manifests import Unreadable, load_json, nested, read_json
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
+from project_validator.facts.paths import directory_of
 from project_validator.facts.practices import (
     Practice,
     PracticeName,
@@ -232,8 +241,7 @@ def _given(argv: tuple[str, ...], named: int) -> tuple[str, ...]:
     after = argv[name + 1 :]
     if argv[0] != "npm":
         return after
-    cut = after.index("--") if "--" in after else len(after)
-    return (*positional(argv[:1] + after[:cut], _VALUE_OPTIONS)[0], *after[cut + 1 :])
+    return (*positional(argv[:1] + before_separator(after), _VALUE_OPTIONS)[0], *after_separator(after))
 
 
 def _script_named(argv: tuple[str, ...]) -> _ScriptRun | None:
@@ -262,9 +270,10 @@ def workspace_members(context: Context, directory: str | None) -> list[str]:
     )
     if context.project.exists(pnpm := joined(directory, PNPM_WORKSPACE)):
         patterns += _pnpm_packages(context.project.read_text(pnpm))
-    globs = [joined(directory, pattern.rstrip("/")) for pattern in patterns if not pattern.startswith("!")]
+    kept = (pattern for pattern in patterns if not pattern.startswith("!"))  # pragma: no mutate (`!x` matches none)
+    globs = [joined(directory, pattern) for pattern in kept]
     manifests = (path for path in context.project.files() if path.endswith(f"/{PACKAGE_JSON}"))
-    members = (str(PurePosixPath(path).parent) for path in manifests)
+    members = (directory_of(path) for path in manifests)
     return sorted({member for member in members if any(fnmatchcase(member, glob) for glob in globs)})
 
 
@@ -640,6 +649,10 @@ JS_TEST_FILES = TestFiles(
     languages=JS_LANGUAGES,
     path=re.compile(r"(?:^|/)(?:[^/]*(?:[._]test|\.spec)\.[^/]+|__tests__/.+)$|^tests?/[^/]+\.[cm]?[jt]sx?$"),
 )
+# Type tests test declarations (docs/rules.md section 4); only a type test runner runs them.
+TYPE_TEST_FILES = TestFiles(
+    name="*.test-d.ts type tests", languages=JS_LANGUAGES, path=re.compile(r"\.test-d\.[cm]?tsx?$")
+)
 # QUnit's CLI runs tests in node (upstream #482); lab is hapi's runner (@hapi/lab).
 _JS_RUNNERS = frozenset({"jest", "vitest", "mocha", "ava", "borp", "qunit", "lab"})
 # A runner's entry point run by node (`node ./node_modules/jest/bin/jest.js`).
@@ -670,6 +683,24 @@ JS_TESTS = test_runner(
     how="jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)",
     runs=_js_tests,
     tests=tests_of(JS_TEST_FILES.name),
+)
+
+
+def _js_type_tests(command: Command, facts: Facts) -> Run | None:
+    """tsd, lab type checking (`-Y`), or vitest type checking (see `vitest_typechecks`)."""
+    argv = resolved(command)
+    name = program(argv)
+    runs = name == "tsd" or (name == "lab" and has_option(argv, "-Y", "--types"))
+    return tested() if runs or vitest_typechecks(command, facts) is not None else None
+
+
+# Never suggested: type tests are for declarations, and the project choosing them names its runner.
+JS_TYPE_TESTS = test_runner(
+    name="a type test runner",
+    languages=JS_LANGUAGES,
+    how="",
+    runs=_js_type_tests,
+    tests=tests_of(TYPE_TEST_FILES.name, own_runs=True),
 )
 
 
@@ -790,9 +821,9 @@ def _typecheck_patterns(command: Command, facts: Facts, configuration: str | Non
     """The globs of the test files vitest type checks: `typecheck.include`, else its default."""
     from project_validator.ecosystems.python.tox import braces
 
-    included = facts.setting("vitest typecheck", "include", paths=[configuration]) if configuration else None
+    included = facts.setting("vitest typecheck", "include", paths=filter(None, [configuration]))
     written = included.value if included is not None and isinstance(included.value, tuple) else _VITEST_TYPECHECKED
-    base = str(PurePosixPath(configuration).parent) if configuration else command.directory or "."
+    base = directory_of(configuration) if configuration else command.directory or "."
     return [joined(base, found) for pattern in written for found in braces(str(pattern))]
 
 
@@ -804,7 +835,7 @@ def _typechecked_units(facts: Facts, patterns: list[str]) -> tuple[str, ...]:
     units = tuple(unit.directory for unit in facts.of(Unit))
     files = (source.origin.path for source in facts.of(SourceFile))
     matched = (path for path in files if any(globbed(path, pattern) for pattern in patterns))
-    return tuple(dict.fromkeys(owner(str(PurePosixPath(path).parent), units) for path in matched))
+    return tuple(dict.fromkeys(owner(directory_of(path), units) for path in matched))
 
 
 # Vitest's default typecheck.include: `**/*.{test,spec}-d.?(c|m)[jt]s?(x)`.
@@ -871,8 +902,8 @@ def _instrumenter(name: str) -> Claim:
             return reported(*BOTH)
         if not has_option(argv, "--lines", "--branches"):
             return reported(*BOTH, gated=(Granularity.LINE,))
-        gated, ungated = gated_by(argv, {"--lines": Granularity.LINE, "--branches": Granularity.BRANCH})
-        return reported(*BOTH, gated=gated, ungated=ungated)
+        gated, ungated, unread = gated_by(argv, {"--lines": Granularity.LINE, "--branches": Granularity.BRANCH})
+        return reported(*BOTH, gated=gated, ungated=ungated, unread=unread)
 
     return measures
 
@@ -983,6 +1014,23 @@ PACKAGE_RUNNERS = launcher(
     with_values=frozenset({"-p", "--package", "-c", "--call"}),
 )
 
+# node running a package's bin (`node ./node_modules/.bin/jest`) runs that bin, as `npx jest` does (#844). node's
+# options that take a value are policy/inert_commands.toml's.
+_NODE_LAUNCHES = launcher(
+    "node", (("node",),), with_values=frozenset(policy_tables.load("inert_commands")["valued_options"]["node"])
+).expand
+_PACKAGE_BIN = re.compile(r"(?:^|/)node_modules/\.bin/[^/]+$")
+
+
+def _node_package_bin(command: Command, context: Context) -> list[Expansion] | None:
+    launches = _NODE_LAUNCHES(command, context)  # pragma: no mutate (a launcher reads no context)
+    found = list(launches or ())
+    launched = found[0] if found else None
+    return found if isinstance(launched, Launched) and _PACKAGE_BIN.search(launched.argv[0]) else None
+
+
+NODE_PACKAGE_BINS = CommandExpander(name="node running a package's bin", expand=_node_package_bin, anywhere=True)
+
 ESLINT_CONFIG_FILES = (
     *(f"eslint.config.{suffix}" for suffix in ("js", "mjs", "cjs", "ts", "mts", "cts")),
     *(f".eslintrc{suffix}" for suffix in ("", ".js", ".cjs", ".json", ".yaml", ".yml")),
@@ -1053,6 +1101,9 @@ WARNINGS_AS_ERRORS = Practice(
         ),
         # deno lint fails on any finding.
         required(pattern("deno lint", RUNS_DENO_LINT), in_files=False, reached_by=("deno lint",)),
+        # standard fails on every error, but a rule in its transition period only warns, and it takes no setting to
+        # change that (its README, "What is the difference between warnings and errors?"): the core, not the rest.
+        required(pattern("standard", RUNS_STANDARD), in_files=False, reached_by=("standard",), core_only=True),
         required(
             pattern("oxlint --deny-warnings", rf"{RUNS_OXLINT}[^\n]*\s--deny-warnings\b"),
             in_files=False,

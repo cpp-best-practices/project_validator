@@ -81,7 +81,7 @@ class SecurityScanningTests(unittest.TestCase):
         for tool, steps in cases:
             with self.subTest(tool=tool, steps=steps):
                 result = self._run(_steps(*steps))
-                self.assertEqual((result.status, result.held), (Status.WARN, "weaker"), result)
+                self.assertEqual((result.status, result.causes), (Status.WARN, ("alert-threshold",)), result)
                 self.assertIn(f"{tool} runs, but fails only GitHub's code-scanning check", result.message)
                 self.assertIn(C_HINT, result.details)
 
@@ -165,7 +165,7 @@ class SecurityScanningTests(unittest.TestCase):
         for provider in UNSTRUCTURED_CI_FILES:
             with self.subTest(ci=provider):
                 result = self._run(ci_running(provider, "ctest"))
-                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(result.status, Status.UNKNOWN)
 
     def test_a_language_no_known_scanner_handles_is_skipped(self) -> None:
         answer = tool_answer(SECURITY, SCANS, "Lang", Facts(()), ())
@@ -264,6 +264,8 @@ class SecurityLintTests(unittest.TestCase):
         }
         files = {**_workspace("unsafe_code = 'forbid'"), **named}
         self.assertEqual(checked_with_steps(security_scanning, files, "cargo build").status, Status.PASS)
+        nested = {**_workspace("unsafe_code = 'forbid'", members=("crates/a",)), **_crate("crates/a", opts_in=True)}
+        self.assertEqual(checked_with_steps(security_scanning, nested, "cargo build").status, Status.PASS)
 
     def test_the_root_package_s_own_lints_cover_only_its_crate(self) -> None:
         """A root package's `[lints]` apply to it alone; members need `[workspace.lints]` (found in 40cef7d3)."""

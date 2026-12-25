@@ -76,6 +76,19 @@
       "group": "You could also use",
       "subject": "commit message lint",
       "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
+    },
+    {
+      "data": {
+        "ci": [
+          "GitHub Actions"
+        ],
+        "quality": [
+          "Codecov"
+        ]
+      },
+      "group": "Badges",
+      "subject": "README.md",
+      "text": "CI: GitHub Actions; quality: Codecov"
     }
   ],
   "answers": {
@@ -305,7 +318,6 @@
           {
             "answer": "yes",
             "checked_by": [
-              "check-jsonschema",
               "prettier"
             ],
             "language": "YAML",
@@ -393,7 +405,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "5 YAML files parse, and CI checks them with check-jsonschema, prettier",
+      "message": "5 YAML files parse, and CI checks them with prettier",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -522,11 +534,6 @@
       ],
       "message": "graphql-schema-linter (.graphql-schema-linterrc) runs, but not on all the code",
       "status": "FAIL"
-    },
-    "status-badges": {
-      "details": [],
-      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
-      "status": "PASS"
     },
     "tests-run": {
       "details": [],

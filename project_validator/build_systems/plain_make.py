@@ -16,16 +16,15 @@ import re
 from collections.abc import Iterable, Iterator
 
 from project_validator import policy_tables
-from project_validator.build_systems import make_syntax
 from project_validator.build_systems.make import MAKEFILES, Makefile, make_goals, parse_makefile, read_makefile, values
-from project_validator.build_systems.model import C_FAMILY, BuildSystem
+from project_validator.build_systems.model import C_FAMILY, BuildSystem, own_build_files
 from project_validator.c_family.test_scripts import of_tests, script, test_script
 from project_validator.core import Context
 from project_validator.facts import Command, Fact, Facts, Origin, PartlyRead
+from project_validator.facts.arguments import program
 from project_validator.facts.build import CompilerOption, disjuncts
 from project_validator.facts.conditions import NEVER, Choices, Condition, both, either, only
 from project_validator.facts.outputs import BuildOutput, ignored_at_top_level
-from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.testing import test_runner, tested
 from project_validator.facts.tools import Definition, Run
@@ -52,7 +51,7 @@ _NOT_BUILD_OPTIONS = frozenset({"-o", "-c"})
 def _program(text: str) -> str:
     """The program a recipe line runs, by its name: `gcc` of `@$(Q)/usr/bin/gcc -c a.c`."""
     words = _PREFIXES.sub("", text).split()
-    return posixpath.basename(words[0]) if words else ""
+    return program(tuple(words))
 
 
 def _compiler_lines(makefile: Makefile) -> Iterator[tuple[str, Condition, str]]:
@@ -139,20 +138,19 @@ def _option_facts(path: str, makefile: Makefile) -> Iterator[Fact]:
         yield from _options(origin, [(text, when)], frozenset({language}))
 
 
-def _partly(path: str, text: str) -> Iterator[Fact]:
-    for error in make_syntax.parse(text).errors:
+def _partly(makefile: Makefile) -> Iterator[Fact]:
+    """What make rejects in the makefile and the files it includes (#855), each noted against its file."""
+    for path, error in makefile.errors:
         yield PartlyRead(origin=Origin(path=path, span=error.span), subject=f"the file {path}", reason=error.message)
 
 
 def _read_make(context: Context) -> Iterator[Fact]:
     project = context.project
-    for path in project.files():
-        if posixpath.basename(path) not in MAKEFILES or role(path) == "vendored":
-            continue
-        text = project.read_text(path)
-        if builds_c_or_cxx(path, text):
-            yield from dict.fromkeys(_option_facts(path, read_makefile(context, path)))
-            yield from _partly(path, text)
+    for path, text in own_build_files(project, MAKEFILES).items():
+        if builds_c_or_cxx(path, text):  # pragma: no mutate (the path is unused: the callback's signature)
+            makefile = read_makefile(context, path)
+            yield from dict.fromkeys(_option_facts(path, makefile))
+            yield from _partly(makefile)
 
 
 MAKE_READER = SettingsReader(name=BUILD_SYSTEM, files=MAKEFILES, read_project=_read_make)

@@ -11,7 +11,8 @@ from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.link_check import link_check
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.core import Check, Result, Status
-from project_validator.facts.local import LocalRun
+from project_validator.facts import PartlyRead
+from project_validator.facts.local import LocalRun, local_commands
 from project_validator.facts.practices import Requirement, advised
 from project_validator.facts.tools import InertRun
 from project_validator.runner import run_check
@@ -23,6 +24,21 @@ _FILES = {"src/a.js": "export const a = 1\n", ".prettierrc": "{}\n"}
 
 def _package(**extra: object) -> dict[str, str]:
     return {"package.json": json.dumps({**_PACKAGE, **extra})}
+
+
+# A husky hook beside files that are none, and lefthook hooks in every shape: only `pre-commit: lint` runs.
+_HOOK_SHAPES = {
+    "lefthook.yml": (
+        "pre-commit:\n  commands:\n    lint:\n      run: make lint\n    bad: just-a-word\n"
+        "pre-push:\n  parallel: true\n"
+        "commit-msg: [a]\n"
+        "post-checkout:\n  commands: [a]\n"
+    ),
+    ".lefthook.yml": "- a list\n",
+    ".husky/pre-push": "npm test\n",
+    ".husky/README": "x\n",
+    "hooks/pre-commit": "x\n",
+}
 
 
 class LocalAutomationTests(unittest.TestCase):
@@ -82,6 +98,30 @@ class LocalAutomationTests(unittest.TestCase):
         self.assertLessEqual(expected, local)
         self.assertNotIn(("lefthook.yml", "sh -c npm ci"), local)  # not a git hook it knows
 
+    def test_each_git_hook_command_says_where_it_is_and_why(self) -> None:
+        """Only a husky file named for a hook, and a lefthook hook's commands with a `run`; other shapes give none."""
+        with temp_project(_HOOK_SHAPES) as root:
+            context = make_context(root)
+            found = [
+                (command.origin.path, command.origin.at, command.argv, command.advisory)
+                for command in local_commands(context, context.facts)
+            ]
+        why = "it runs only in a git hook ({}), on developers' machines"
+        husky = (".husky/pre-push", ("local", "hook"), ("sh", ".husky/pre-push"), why.format(".husky/pre-push"))
+        lint = ("local", "pre-commit", "lint")
+        lefthook = ("lefthook.yml", lint, ("sh", "-c", "make lint"), why.format("lefthook.yml: pre-commit"))
+        self.assertEqual(found, [husky, lefthook])
+
+    def test_a_lefthook_file_that_does_not_parse_is_skipped_and_noted(self) -> None:
+        """No crash (#834): its hooks are not read, the other local automation is."""
+        for name in ("lefthook.yml", "lefthook.yaml", ".lefthook.yml"):
+            files = {name: "pre-commit: [\n", ".husky/pre-push": "npm test\n", **github_job("ubuntu-latest", "true")}
+            with self.subTest(name=name), temp_project(files) as root:
+                facts = make_context(root).facts
+                self.assertEqual([run.command.origin.path for run in facts.of(LocalRun)], [".husky/pre-push"])
+                notes = [(fact.origin.path, fact.subject, fact.reason[:16]) for fact in facts.of(PartlyRead)]
+                self.assertEqual(notes, [(name, f"the git hooks of {name}", "while parsing a ")])
+
     def test_pre_commit_that_pre_commit_ci_runs_is_not_local(self) -> None:
         config = "ci:\n  autofix_prs: false\nrepos: []\n"
         files = {".pre-commit-config.yaml": config, "a.py": "", **github_job("ubuntu-latest", "true")}
@@ -111,6 +151,65 @@ _ONLY_LOCAL = "runs only from the lint script in package.json, which CI never ru
 def _judged(check: Check, files: dict[str, str]) -> Result:
     with temp_project(files) as root:
         return run_check(check, make_context(root))
+
+
+class LocalMakeTargetsTests(unittest.TestCase):
+    def test_a_target_ci_makes_is_no_local_run_however_make_is_called(self) -> None:
+        """make's own reader decides what CI makes (#848)."""
+        makefile = {"Makefile": "all:\n\techo built\nlint:\n\tlizard src\n"}
+        for line, local in (("echo", True), ("make -j lint", False), ("/usr/bin/make lint", False)):
+            with self.subTest(line=line), temp_project({**makefile, **github_job("ubuntu-latest", line)}) as root:
+                context = make_context(root)
+                found = [command.argv for command in local_commands(context, context.facts)]
+                self.assertEqual(found == [("make", "lint")], local)
+
+    def test_what_each_makefile_leaves_to_developers_and_where_it_runs(self) -> None:
+        """Each own makefile's checking targets that no CI make reaches, named case-blind; make with no goal makes
+        the first target (#848)."""
+        files = {
+            "Makefile": "Lint:\n\tlizard src\ncheck:\n\tctest\n",
+            "sub/Makefile": "test:\n\tctest\nbuild:\n\tcc a.c\n",
+            "build.mk": "lint:\n\tlizard src\n",
+        }
+        runs = {
+            "echo": [(("make", "Lint"), None), (("make", "check"), None), (("make", "test"), "sub")],
+            "make": [(("make", "check"), None), (("make", "test"), "sub")],
+            "make Lint; make check": [(("make", "test"), "sub")],
+            "make -C sub": [(("make", "Lint"), None), (("make", "check"), None)],
+        }
+        for line, expected in runs.items():
+            with self.subTest(line=line), temp_project({**files, **github_job("ubuntu-latest", line)}) as root:
+                context = make_context(root)
+                found = [(command.argv, command.directory) for command in local_commands(context, context.facts)]
+                self.assertEqual(found, expected)
+
+    def test_a_make_target_left_to_developers_says_where_it_is_and_why(self) -> None:
+        files = {"Makefile": "lint:\n\tlizard src\n", **github_job("ubuntu-latest", "echo")}
+        with temp_project(files) as root:
+            context = make_context(root)
+            (command,) = local_commands(context, context.facts)
+        self.assertEqual((command.origin.path, command.origin.at), ("Makefile", ("local", "targets", "lint")))
+        self.assertEqual(command.advisory, "it runs only from make lint (Makefile), which CI never runs")
+
+
+class LocalRunnersTests(unittest.TestCase):
+    def test_tox_and_nox_are_left_to_developers_unless_ci_runs_them(self) -> None:
+        files = {"tox.ini": "[tox]\n", "noxfile.py": "import nox\n"}
+        runs = {
+            "echo": [("tox",), ("nox",)],
+            "tox -e lint": [("nox",)],
+            "/usr/bin/nox": [("tox",)],
+        }
+        for line, expected in runs.items():
+            with self.subTest(line=line), temp_project({**files, **github_job("ubuntu-latest", line)}) as root:
+                context = make_context(root)
+                self.assertEqual([command.argv for command in local_commands(context, context.facts)], expected)
+
+    def test_tox_left_to_developers_says_why(self) -> None:
+        with temp_project({"tox.ini": "[tox]\n", **github_job("ubuntu-latest", "echo")}) as root:
+            context = make_context(root)
+            (command,) = local_commands(context, context.facts)
+        self.assertEqual(command.advisory, "it runs only from tox (tox.ini), which CI never runs")
 
 
 class LocalRunsThatCheckNothingTests(unittest.TestCase):

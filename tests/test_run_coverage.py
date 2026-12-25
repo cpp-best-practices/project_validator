@@ -16,7 +16,7 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
 from project_validator.core import Check, Options, Result, Status
 from project_validator.facts.analysis import ANALYSIS
-from project_validator.facts.file_lists import Listed, substituted
+from project_validator.facts.file_lists import Listed, listed, substituted
 from project_validator.facts.structure import SourceFile
 from project_validator.facts.tools import InertRun, ToolRun, known_tools
 from project_validator.judging import labelled
@@ -85,7 +85,7 @@ _BOUNDED = """not read: what ruff check reaches: its files are the files `{lists
 whether a run reaches app/ is not known (30 lines, 50% of the Python lines)
 whether a run reaches plugins/ is not known (10 lines, 17% of the Python lines)
 no run reaches scripts/ (20 lines, 33% of the Python lines)
-pass --allow-unknown to judge only what could be read"""
+make its runs reach scripts/ too"""
 
 
 def _bounded(line: str) -> list[str]:
@@ -119,6 +119,7 @@ class FileListTests(unittest.TestCase):
             ("git ls-files '*.py' | xargs ruff check", ("*.py",)),
             ("git ls-files -z -- 'app/*.py' | xargs -0 ruff check", ("app/*.py",)),
             ("ruff check $(git ls-files '*.py')", ("*.py",)),
+            ("cd app && ruff check $(git ls-files '*.py')", ("app/*.py",)),  # listed in the folder it runs in
             ("find app plugins -name '*.py' | xargs ruff check", ("app/*.py", "plugins/*.py")),
             ("find . -type f -name '*.py' -print0 | xargs -0 -n 50 ruff check", ("*.py",)),
             ("find . \\( -name '*.py' -o -name '*.pyi' \\) | xargs ruff check", ("*.py", "*.pyi")),
@@ -130,9 +131,16 @@ class FileListTests(unittest.TestCase):
             ),
             ("ruff check `git ls-files 'plugins/*.py'`", ("plugins/*.py",)),  # backquotes
             ("git ls-files | xargs ruff check", ()),  # every file: all of its scope
+            ('for f in app/*.py; do ruff check "$f"; done', ("app/*.py",)),  # upstream #945
         ):
             with self.subTest(line=line):
                 self.assertEqual(_paths(line), expected)
+
+    def test_what_a_compound_command_pipes_is_not_read(self) -> None:
+        line = "{ git ls-files '*.py'; } | xargs ruff check"
+        with temp_project({**PYTHON, **github_job("ubuntu-latest", line)}) as root:
+            [run] = make_context(root).facts.where(ToolRun, tool="ruff check")
+        self.assertEqual(run.unread, "what its input lists")
 
     def test_find_exec_runs_its_command(self) -> None:
         files = {**PYTHON, "scripts/build.sh": "#!/bin/sh\necho\n"}
@@ -142,9 +150,9 @@ class FileListTests(unittest.TestCase):
 
     def test_what_find_leaves_out_is_not_reached(self) -> None:
         result = _run("find . -name '*.py' -not -path './plugins/*' | xargs ruff check")
-        self.assertAlmostEqual(result.share, 50 / 60, msg=result)
+        self.assertAlmostEqual(result.reached, 50 / 60, msg=result)
         self.assertAlmostEqual(
-            _run("find . -name '*.py' ! -path '*/plugins/*' -print0 | xargs -0 ruff check").share, 50 / 60
+            _run("find . -name '*.py' ! -path '*/plugins/*' -print0 | xargs -0 ruff check").reached, 50 / 60
         )
 
     def test_a_listing_it_cannot_follow_is_not_known(self) -> None:
@@ -154,7 +162,7 @@ class FileListTests(unittest.TestCase):
             "ruff check $(cd app; ls)",  # not one pipeline: its output is not followed
         ):
             with self.subTest(line=line):
-                self.assertEqual(_run(line).status, Status.ERROR)
+                self.assertEqual(_run(line).status, Status.UNKNOWN)
 
     def test_the_changed_files_of_some_folders_reach_nothing_outside_them(self) -> None:
         """Upstream #787: `git diff --name-only … <paths>` lists at most the files under the paths. Which of them is
@@ -248,7 +256,7 @@ class FileListTests(unittest.TestCase):
 
     def test_a_variable_after_an_option_is_its_value_not_a_file_list(self) -> None:
         self.assertEqual(_paths("ruff check --config $CONFIG app"), ("app",))
-        self.assertEqual(_run("ruff check --output-format=$FORMAT $FILES").status, Status.ERROR)
+        self.assertEqual(_run("ruff check --output-format=$FORMAT $FILES").status, Status.UNKNOWN)
 
     def test_what_the_corpus_showed_is_no_file_list(self) -> None:
         """Options holding a variable (`--ignore=$warnings`) and a non-variable `$` say nothing of a run's files."""
@@ -281,8 +289,24 @@ class FileListTests(unittest.TestCase):
         self.assertEqual(_paths("git ls-files . | xargs ruff check"), ())
 
     def test_a_listed_file_list_reaches_what_it_lists(self) -> None:
-        self.assertEqual(_run("find app -name '*.py' | xargs ruff check").share, 0.5)
-        self.assertEqual(_run("git ls-files '*.py' | xargs ruff check").share, 1.0)
+        self.assertEqual(_run("find app -name '*.py' | xargs ruff check").reached, 0.5)
+        self.assertEqual(_run("git ls-files '*.py' | xargs ruff check").reached, 1.0)
+
+    def test_listings_run_in_a_folder_name_paths_in_it(self) -> None:
+        """`find` and `git ls-files` run in `sub` list paths in `sub`; tests `find` cannot read leave them unread."""
+        vendor = ("sub/*/vendor/*", "sub/vendor/*")
+        for line, directory, found in (
+            ("git ls-files *.sh", "sub", Listed(paths=("sub/*.sh",))),
+            ("find -name *.sh", "sub", Listed(paths=("*.sh",))),
+            ("find . -not -path */vendor/* -name *.sh", "sub", Listed(paths=("sub/*.sh",), excluded=vendor)),
+            ("find . -not -path */vendor/*", "sub", Listed(paths=("sub",), excluded=vendor)),
+            ("find ! -path */vendor/* -name *.sh", ".", Listed(paths=("*.sh",), excluded=("*/vendor/*", "vendor/*"))),
+            ("find .", ".", Listed()),
+            ("find . -not -name *.py", ".", Listed(unread="the files `find . -not -name *.py` lists")),
+            ("find . -path ./a/*", ".", Listed(unread="the files `find . -path ./a/*` lists")),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(listed(tuple(line.split()), directory), found)
 
 
 class InertRunTests(unittest.TestCase):
@@ -300,19 +324,19 @@ class ShareTests(unittest.TestCase):
     def test_a_gate_whose_runs_miss_product_code_fails_keeping_the_share_they_reach(self) -> None:
         result = _run("ruff check app/ scripts/")
         self.assertEqual(result.status, Status.FAIL)
-        self.assertAlmostEqual(result.share, 50 / 60)
+        self.assertAlmostEqual(result.reached, 50 / 60)
         self.assertIn("no run reaches plugins/ (10 lines, 17% of the Python lines)", result.details)
 
     def test_runs_together_cover_what_each_names(self) -> None:
-        self.assertEqual(_run("ruff check app/ scripts/", "pylint plugins").share, 1.0)
+        self.assertEqual(_run("ruff check app/ scripts/", "pylint plugins").reached, 1.0)
 
     def test_a_run_that_names_no_path_covers_its_whole_directory(self) -> None:
         result = _run("ruff check .")
-        self.assertEqual((result.share, result.details), (1.0, ()))
+        self.assertEqual((result.reached, result.details), (1.0, ()))
 
     def test_auxiliary_code_it_skips_takes_nothing_off(self) -> None:
         """A run that skips tests/ misses none of the product's code."""
-        self.assertEqual(_run("ruff check app plugins scripts").share, 1.0)
+        self.assertEqual(_run("ruff check app plugins scripts").reached, 1.0)
 
     def test_paths_that_are_not_known_are_an_error_unless_unknowns_are_allowed(self) -> None:
         """What a run given a variable reaches is unknown: neither all of the code nor none."""
@@ -323,10 +347,10 @@ class ShareTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 result = _run(line)
-                self.assertEqual(result.status, Status.ERROR, result)
+                self.assertEqual(result.status, Status.UNKNOWN, result)
                 self.assertIn(f"not read: what ruff check reaches: its files are {why}", result.details)
                 allowed = _run(line, allow_unknown=True)
-                self.assertEqual((allowed.status, allowed.share), (Status.PASS, 1.0))
+                self.assertEqual((allowed.status, allowed.reached), (Status.PASS, 1.0))
 
     def test_a_run_of_unknown_reach_beside_one_that_reaches_everything_is_no_error(self) -> None:
         self.assertEqual(_run("ruff check .", "ruff check $CHANGED_FILES").status, Status.PASS)
@@ -335,37 +359,37 @@ class ShareTests(unittest.TestCase):
         """mypy's settings exclude plugins/, whatever files it is given."""
         files = {**PYTHON, "mypy.ini": "[mypy]\nexclude = ^plugins/\n"}
         result = _run("mypy $FILES", files=files, check=type_checking, allow_unknown=True)
-        self.assertAlmostEqual(result.share, 50 / 60)
+        self.assertAlmostEqual(result.reached, 50 / 60)
 
     def test_a_build_file_in_the_language_takes_nothing_off(self) -> None:
         """setup.py is build code, not product code."""
         files = {**PYTHON, "setup.py": "from setuptools import setup\nsetup()\n"}
-        self.assertEqual(_run("ruff check app plugins scripts", files=files).share, 1.0)
+        self.assertEqual(_run("ruff check app plugins scripts", files=files).reached, 1.0)
 
     def test_globs_reach_what_they_match(self) -> None:
-        self.assertEqual(_run("ruff check 'app/*.py' 'plugins/*.py' 'scripts/*.py'").share, 1.0)
+        self.assertEqual(_run("ruff check 'app/*.py' 'plugins/*.py' 'scripts/*.py'").reached, 1.0)
 
     def test_only_runs_that_enforce_the_gate_reach_code(self) -> None:
         """A formatter that only rewrites plugins/ enforces nothing there."""
         steps = ("ruff format plugins", "ruff format --check app scripts")
-        self.assertAlmostEqual(_run(*steps, check=code_formatting).share, 50 / 60)
+        self.assertAlmostEqual(_run(*steps, check=code_formatting).reached, 50 / 60)
 
     def test_a_test_runner_given_paths_is_not_judged_by_what_it_reaches(self) -> None:
-        self.assertEqual(_run("pytest tests/test_app.py", check=tests_run).share, 1.0)
+        self.assertEqual(_run("pytest tests/test_app.py", check=tests_run).reached, 1.0)
 
-    def test_results_folded_together_keep_the_least_share(self) -> None:
+    def test_results_folded_together_keep_each_share_by_its_lines(self) -> None:
         half, most = (Result(status=Status.PASS, message="", share=share) for share in (0.5, 0.75))
-        folded = labelled({"a": half, "b": most})
-        self.assertEqual(folded.share, 0.5)
+        folded = labelled({"a": half, "b": most}, {"a": 100, "b": 300})
+        self.assertAlmostEqual(folded.reached, 0.25 * 0.5 + 0.75 * 0.75)
 
     def test_a_subcommand_is_no_path(self) -> None:
         """In `deno fmt --check`, `fmt` is the subcommand, not the fmt/ folder."""
         files = {"deno.json": "{}", "fmt/a.ts": LINES * 5, "lib/b.ts": LINES * 5}
-        self.assertEqual(_run("deno fmt --check", files=files, check=code_formatting).share, 1.0)
+        self.assertEqual(_run("deno fmt --check", files=files, check=code_formatting).reached, 1.0)
 
     def test_a_tools_configuration_takes_nothing_off(self) -> None:
         files = {**PYTHON, "noxfile.config.py": LINES, ".pythonrc.py": LINES}
-        self.assertEqual(_run("ruff check app plugins scripts", files=files).share, 1.0)
+        self.assertEqual(_run("ruff check app plugins scripts", files=files).reached, 1.0)
 
 
 def _missed(exclude: str, files: dict[str, str], line: str = "ruff check .") -> list[str]:
@@ -426,7 +450,7 @@ class MissedPlaceTests(unittest.TestCase):
         ]
         self.assertEqual(_missed('["made"]', {**cli, "tools/cli/cli/made/x.py": LINES * 10}), said)
 
-    def test_code_of_unknown_reach_is_named_apart_from_missed_code(self) -> None:
+    def test_code_of_unknown_reach_is_named_apart_from_missed_code_which_fails(self) -> None:
         """mypy's settings exclude app/made/, whatever files it is given: the rest of app/ is not known."""
         files = {
             "app/__init__.py": LINES * 30,
@@ -439,8 +463,10 @@ class MissedPlaceTests(unittest.TestCase):
         unread = "whether a run reaches app/__init__.py is not known (30 lines, 75% of the Python lines)"
         self.assertIn(unread, said)
         self.assertIn("no run reaches app/made/ (10 lines, 25% of the Python lines)", said)
-        unknown = "what its runs reach of the Python code is unknown: some of what it runs could not be read"
-        self.assertEqual((result.status, result.message), (Status.ERROR, unknown))
+        # Code no run reaches fails, whatever else is unknown (docs/rules.md section 1, rule 1).
+        self.assertEqual(
+            (result.status, result.message), (Status.FAIL, "mypy (mypy.ini) runs, but not on all the code")
+        )
         # Allowed, the unknown counts as reached, and is still said.
         allowed = _run("mypy $FILES", files=project, check=type_checking, allow_unknown=True)
         self.assertIn(unread, [str(detail) for detail in allowed.details])
@@ -474,7 +500,7 @@ class AdvisoryReachTests(unittest.TestCase):
             "make its runs reach plugins/, scripts/ too",
         )
         self.assertEqual(tuple(map(str, result.details)), (*_CANNOT_FAIL, *missed))
-        self.assertEqual((result.share, result.floor), (1.0, 0.0))
+        self.assertEqual((result.reached, result.floor), (1.0, 0.0))
 
     def test_a_run_that_reaches_all_the_code_says_nothing_of_reach(self) -> None:
         for line in ("ruff check . || true", "ruff check app plugins scripts || true"):
@@ -563,19 +589,19 @@ class ExcludeTests(unittest.TestCase):
             with self.subTest(setting=setting):
                 config = {"pyproject.toml": f"[project]\nname = 'app'\n[tool.ruff]\n{setting}\n"}
                 result = _configured(config, "ruff check .")
-                self.assertAlmostEqual(result.share, 50 / 60, msg=result)
+                self.assertAlmostEqual(result.reached, 50 / 60, msg=result)
                 self.assertIn("no run reaches plugins/ (10 lines, 17% of the Python lines)", result.details)
 
     def test_excluding_auxiliary_code_takes_nothing_off(self) -> None:
         config = {"ruff.toml": 'exclude = ["tests"]\n'}
-        self.assertEqual(_configured(config, "ruff check .").share, 1.0)
+        self.assertEqual(_configured(config, "ruff check .").reached, 1.0)
 
     def test_mypy_excludes_by_regular_expression_and_its_files_alone_are_checked(self) -> None:
         for pattern in ("^plugins/", "^plugins/.{1,99}$"):  # one expression, whatever commas it holds
             excluded = {"mypy.ini": f"[mypy]\nexclude = {pattern}\n"}
-            self.assertAlmostEqual(_configured(excluded, "mypy .", type_checking).share, 50 / 60)  # scripts/: product
+            self.assertAlmostEqual(_configured(excluded, "mypy .", type_checking).reached, 50 / 60)  # scripts/: product
         only = {"pyproject.toml": "[project]\nname = 'app'\n[tool.mypy]\nfiles = ['plugins']\n"}
-        self.assertAlmostEqual(_configured(only, "mypy", type_checking).share, 10 / 60)
+        self.assertAlmostEqual(_configured(only, "mypy", type_checking).reached, 10 / 60)
 
     def test_pyright_and_pyrefly_include_and_exclude(self) -> None:
         """pallets/click's pyright `include = ["src", ...]` leaves its examples out."""
@@ -588,7 +614,7 @@ class ExcludeTests(unittest.TestCase):
             with self.subTest(config=config):
                 share = _configured(
                     {"pyproject.toml": f"[project]\nname = 'app'\n{config}"}, command, type_checking
-                ).share
+                ).reached
                 self.assertAlmostEqual(share, 10 / 60 if "includes" in config or "include =" in config else 50 / 60)
 
     def test_coverage_measures_only_its_source(self) -> None:
@@ -602,7 +628,7 @@ class ExcludeTests(unittest.TestCase):
         ):
             with self.subTest(config=config, line=line):
                 result = _run(line, files={**PYTHON, **config}, check=coverage)
-                self.assertEqual((result.status, result.share), (Status.FAIL, 40 / 60), result)
+                self.assertEqual((result.status, result.reached), (Status.FAIL, 40 / 60), result)
         for line in (
             f"coverage run --branch -m pytest tests && {report}",
             "pytest tests --cov --cov-branch --cov-fail-under=90",
@@ -620,22 +646,33 @@ class ExcludeTests(unittest.TestCase):
 
         before = run({GITHUB_WORKFLOW: _workflow(gated)})
         message = "branch coverage is gated with pytest-cov, but not on all the code"
-        self.assertEqual((before.status, before.message, before.share), (Status.FAIL, message, 30 / 60))
+        self.assertEqual((before.status, before.message, before.reached), (Status.FAIL, message, 30 / 60))
         self.assertIn("no run reaches scripts/ (20 lines, 33% of the Python lines)", before.details)
         # A threshold only after merge gates what its own run measures, too.
         late = run({".github/workflows/main.yml": _workflow(gated, on=PUSH_TO_MAIN)})
         self.assertEqual((late.status, late.message), (Status.FAIL, f"{LATE_COVERAGE}, but not on all the code"))
-        self.assertAlmostEqual(late.floor, 0.5 * 30 / 60)
+        self.assertAlmostEqual(late.fill, 0.5 * 30 / 60)
 
     def test_a_source_on_the_command_line_replaces_the_settings_one(self) -> None:
         files = {**PYTHON, ".coveragerc": "[run]\nbranch = true\nsource = app\n"}
         line = "pytest --cov=plugins --cov-branch --cov-fail-under=90"
-        self.assertAlmostEqual(_run(line, files=files, check=coverage).share, 10 / 60)
+        self.assertAlmostEqual(_run(line, files=files, check=coverage).reached, 10 / 60)
+
+    def test_a_report_gates_what_the_runs_before_it_measured(self) -> None:
+        """Upstream #763: `--source` replaces the settings' `source`, and the report holds only what was measured."""
+        files = {**PYTHON, ".coveragerc": "[run]\nbranch = true\nsource = app\n"}
+        line = "coverage run --source=plugins -m pytest && coverage report --fail-under=90"
+        self.assertAlmostEqual(_run(line, files=files, check=coverage).reached, 10 / 60)
+        # With no run before it, a report gates what its settings name.
+        self.assertAlmostEqual(_run("coverage report --fail-under=90", files=files, check=coverage).reached, 0.5)
+        # The report's own `--include` keeps to its paths.
+        line = "coverage run --source=app,plugins -m pytest && coverage report --include=app/* --fail-under=90"
+        self.assertAlmostEqual(_run(line, files=files, check=coverage).reached, 0.5)
 
     def test_a_coverage_source_names_a_package_by_its_dots(self) -> None:
         files = {**PYTHON, "app/core/model.py": LINES * 30, ".coveragerc": "[run]\nbranch = true\nsource = app.core\n"}
         result = _run("coverage run -m pytest && coverage report --fail-under=90", files=files, check=coverage)
-        self.assertAlmostEqual(result.share, 30 / 90, msg=result)
+        self.assertAlmostEqual(result.reached, 30 / 90, msg=result)
 
     def test_settings_that_leave_a_run_nothing_are_said_and_scope_only_their_tool_s_runs(self) -> None:
         config = {"ruff.toml": 'exclude = ["app", "plugins", "scripts", "tests"]\n'}
@@ -657,14 +694,16 @@ class ExcludeTests(unittest.TestCase):
 
         partly = run("", "--cov=app")
         self.assertEqual((partly.status, partly.message), (Status.FAIL, f"{LATE_COVERAGE}, but not on all the code"))
-        self.assertAlmostEqual(partly.floor, 0.5 * 30 / 60)
+        self.assertAlmostEqual(partly.fill, 0.5 * 30 / 60)
         rest = run("--cov=app --cov=plugins", "--cov=scripts")
         message = "branch coverage is gated with pytest-cov, but only after merge on scripts/"
-        self.assertEqual((rest.status, rest.message, rest.share), (Status.WARN, message, 1.0))
+        self.assertEqual((rest.status, rest.message, rest.causes), (Status.WARN, message, ("after-merge",)))
+        # Code gated before merge fills its lines; code only runs after merge reach fills half of its own (#930).
+        self.assertAlmostEqual(rest.fill, 40 / 60 + 0.5 * 20 / 60)
         self.assertIn("only runs after merge reach scripts/ (20 lines, 33% of the Python lines)", rest.details)
         some = run("--cov=app", "--cov=scripts")
         self.assertEqual(some.status, Status.FAIL)
-        self.assertAlmostEqual(some.floor, 30 / 60 + 0.5 * 20 / 60)
+        self.assertAlmostEqual(some.fill, 30 / 60 + 0.5 * 20 / 60)
         self.assertIn("no run reaches plugins/ (10 lines, 17% of the Python lines)", some.details)
         # The tests a run selects are not what it measures, after merge either.
         self.assertEqual(run("", "tests --cov").message, LATE_COVERAGE)
@@ -675,21 +714,21 @@ class ExcludeTests(unittest.TestCase):
             "app/api_pb2.py": "# Generated by the protocol buffer compiler.  DO NOT EDIT!\n" + LINES * 9,
             "ruff.toml": 'exclude = ["app/api_pb2.py"]\n',
         }
-        self.assertEqual(_configured(generated, "ruff check .").share, 1.0)
+        self.assertEqual(_configured(generated, "ruff check .").reached, 1.0)
         own = {**generated, "app/api_pb2.py": "# Generated by tools/gen.py\n" + LINES * 9}
-        self.assertLess(_configured(own, "ruff check .").share, 1.0)
+        self.assertLess(_configured(own, "ruff check .").reached, 1.0)
 
     def test_a_settings_file_in_a_folder_scopes_what_is_below_it(self) -> None:
         config = {"plugins/ruff.toml": 'exclude = ["extra.py", "__init__.py"]\n'}
         result = _configured(config, "ruff check .")
-        self.assertAlmostEqual(result.share, 50 / 60, msg=result)  # app/__init__.py is not below plugins/
+        self.assertAlmostEqual(result.reached, 50 / 60, msg=result)  # app/__init__.py is not below plugins/
 
     def test_a_name_alone_matches_anywhere_for_ruff_but_only_where_it_is_for_tsconfig(self) -> None:
         """ruff's bare `exclude` names match at any depth, paths only that one; tsconfig's `exclude` is anchored."""
         nested = {"app/plugins/deep.py": LINES * 10, "ruff.toml": 'exclude = ["plugins"]\n'}
-        self.assertAlmostEqual(_configured(nested, "ruff check .").share, 50 / 70)  # both plugins/ folders
+        self.assertAlmostEqual(_configured(nested, "ruff check .").reached, 50 / 70)  # both plugins/ folders
         anchored = {**nested, "ruff.toml": 'exclude = ["app/plugins"]\n'}
-        self.assertAlmostEqual(_configured(anchored, "ruff check .").share, 60 / 70)  # only app/plugins/
+        self.assertAlmostEqual(_configured(anchored, "ruff check .").reached, 60 / 70)  # only app/plugins/
         files = {
             "package.json": '{"name": "app", "main": "src/index.ts"}',
             "src/index.ts": "export const a = 1;\n" * 30,
@@ -698,7 +737,7 @@ class ExcludeTests(unittest.TestCase):
             "tsconfig.json": '{"exclude": ["types/"]}',
         }
         result = _run("npx tsc --noEmit", files=files, check=type_checking)
-        self.assertEqual(result.share, 0.8, result)
+        self.assertEqual(result.reached, 0.8, result)
 
     def test_golangci_lints_exclusions_by_path(self) -> None:
         """golangci-lint's path exclusions, in every config version, are regular expressions of paths to drop."""
@@ -715,7 +754,7 @@ class ExcludeTests(unittest.TestCase):
         ):
             with self.subTest(config=config):
                 result = _run("golangci-lint run ./...", files={**files, ".golangci.yml": config})
-                self.assertEqual(result.share, 0.75, result)
+                self.assertEqual(result.reached, 0.75, result)
 
 
 JAVASCRIPT = {
@@ -740,12 +779,12 @@ class ToolSettingsTests(unittest.TestCase):
         ):
             with self.subTest(config=config):
                 result = _run("npx eslint .", files={**JAVASCRIPT, **config})
-                self.assertEqual(result.share, 0.75, result)
+                self.assertEqual(result.reached, 0.75, result)
 
     def test_an_eslint_ignores_beside_other_keys_scopes_only_that_object(self) -> None:
         """`{ files: [...], ignores: [...] }` keeps only that object's rules off those files."""
         config = {"eslint.config.js": 'export default [{ files: ["**/*.js"], ignores: ["legacy/**"], rules: {} }];\n'}
-        self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).share, 1.0)
+        self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).reached, 1.0)
 
     def test_pre_commit_hooks_files_and_exclude(self) -> None:
         repo = "https://github.com/astral-sh/ruff-pre-commit"
@@ -758,11 +797,11 @@ class ToolSettingsTests(unittest.TestCase):
         ):
             with self.subTest(config=config):
                 result = _configured({".pre-commit-config.yaml": config}, "pre-commit run --all-files")
-                self.assertAlmostEqual(result.share, 50 / 60, msg=result)
+                self.assertAlmostEqual(result.reached, 50 / 60, msg=result)
 
     def test_an_eslintrc_that_does_not_parse_leaves_out_nothing(self) -> None:
         config = {".eslintrc.yml": "ignorePatterns: [legacy\n"}
-        self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).share, 1.0)
+        self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).reached, 1.0)
 
 
 class DetectedTests(unittest.TestCase):

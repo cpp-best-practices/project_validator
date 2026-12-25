@@ -90,7 +90,9 @@
             "committed": [
               "dist/"
             ],
+            "inside": 1,
             "language": "Python",
+            "tracked": 3,
             "unit": "."
           }
         ]
@@ -845,6 +847,13 @@
                 "needs_definition": true,
                 "required": false
               },
+              "stubtest": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": true,
+                "required": false
+              },
               "unittest": {
                 "can": {
                   "runs": "unittest"
@@ -1240,14 +1249,6 @@
         "consider running ruff check, pylint or flake8 in CI"
       ],
       "message": "no static analyzer runs",
-      "status": "FAIL"
-    },
-    "status-badges": {
-      "details": [
-        "add a CI status badge, e.g. ![ci](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)",
-        "add a quality badge: coverage (Codecov, Coveralls) or analysis (SonarCloud, Codacy, OpenSSF Scorecard)"
-      ],
-      "message": "no README",
       "status": "FAIL"
     },
     "tests-run": {

@@ -17,6 +17,9 @@ SimpleCov with `enable_coverage :branch` (in `.simplecov` or a test helper), wit
 A start, a `require "simplecov"` or `enable_coverage` behind an environment guard (`if ENV["COVERAGE"]`) counts only
 where the test command's environment meets it; UNKNOWN where the job's environment doesn't settle it.
 
+Thresholds: `minimum_coverage` and `minimum_coverage_by_file`, for lines (`minimum_coverage 90`) or per criterion
+(`line: 90, branch: 80`); a branch minimum gates only when SimpleCov counts branches. A guard counts as above.
+
 ## `platform-matrix`
 
 The toolchains are Ruby versions and implementations.
@@ -45,7 +48,8 @@ lizard, or RuboCop's `Metrics/MethodLength` (on by default; Standard turns Metri
 
 ## `static-analysis`
 
-RuboCop or Standard (not autocorrecting), or Reek.
+RuboCop or Standard, or Reek. Autocorrecting (`-a`, `-A`, `-x`, `--fix`) whose fixes nothing keeps is WARN
+(docs/rules.md section 8, fix mode).
 
 ## `copy-paste-detection`
 

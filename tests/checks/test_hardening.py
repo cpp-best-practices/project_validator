@@ -97,7 +97,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 # A heuristic scan strips the closing quote; it is taken to close at the line's end, so options read.
                 result = self._run(ci_running(provider, f"cmake -S . -B build -DCMAKE_CXX_FLAGS='{GCC_FLAGS}'"))
                 if provider in OUTSIDE_TRIGGER:
-                    self.assertEqual(result.status, Status.ERROR, result)
+                    self.assertEqual(result.status, Status.UNKNOWN, result)
                 else:
                     self.assertEqual(result, Result.passed(f"hardening options are enabled: {GCC_OPTIONS}"))
 
@@ -146,7 +146,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 "found -fstack-protector-strong",
                 "enable _FORTIFY_SOURCE, -fcf-protection, -fstack-clash-protection, _GLIBCXX_ASSERTIONS or "
                 "_LIBCPP_HARDENING_MODE",
-                held="rest",
+                cause="core-only",
             ),
         )
 
@@ -179,7 +179,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 f"missing hardening options: {GCC_OPTIONS} for clang",
                 f"found {GCC_OPTIONS} for gcc",
                 f"enable {GCC_OPTIONS} for clang",
-                held="rest",
+                cause="core-only",
             ),
         )
 
@@ -206,7 +206,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 f"missing hardening options: {MSVC_OPTIONS} for msvc",
                 f"found {GCC_OPTIONS} for gcc",
                 f"enable {MSVC_OPTIONS} for msvc",
-                held="rest",
+                cause="core-only",
             ),
         )
 
@@ -241,7 +241,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 f"missing hardening options: {MSVC_OPTIONS} for msvc",
                 f"found {GCC_OPTIONS} for gcc",
                 f"enable {MSVC_OPTIONS} for msvc",
-                held="rest",
+                cause="core-only",
             ),
         )
 

@@ -86,7 +86,9 @@
             "committed": [
               "target/"
             ],
+            "inside": 1,
             "language": "SQL",
+            "tracked": 5,
             "unit": "."
           }
         ]
@@ -947,7 +949,7 @@
         "consider running squawk migrations/*.sql (or sbdchd/squawk-action with fail-on-violations: true), atlas migrate lint --dir file://migrations --dev-url <dev database> (or ariga/atlas-action/migrate/lint) or liquibase checks run --changelog-file <changelog>"
       ],
       "message": "1 migration file, but no CI configuration checks them for unsafe changes",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "mutation-testing": {
       "details": [],
@@ -1020,14 +1022,6 @@
         "consider running sqlfluff lint (dialect and rules in .sqlfluff or [tool.sqlfluff]), squawk migrations/*.sql, sqlc vet, tsqllint . or dbt parse in CI"
       ],
       "message": "no static analyzer runs",
-      "status": "FAIL"
-    },
-    "status-badges": {
-      "details": [
-        "add a CI status badge, e.g. ![ci](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)",
-        "add a quality badge: coverage (Codecov, Coveralls) or analysis (SonarCloud, Codacy, OpenSSF Scorecard)"
-      ],
-      "message": "no README",
       "status": "FAIL"
     },
     "tests-run": {
